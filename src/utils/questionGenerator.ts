@@ -1,0 +1,439 @@
+import { ConjugationFormKey, VocabItem } from '../types';
+import { getCumulativePool } from '../data/chapters';
+import {
+  conjugateWord,
+  FORM_META_MAP,
+  getApplicableForms,
+  isConjugatable,
+} from './conjugationEngine';
+
+export type PracticeFocus = 'vocab' | 'tense' | 'mixed';
+export type GeneratorGameMode = 'rpg' | 'typing' | 'tile' | 'audio';
+
+export interface DynamicQuestion {
+  id: string;
+  category: 'vocab' | 'tense';
+  mode: 'choice' | 'audio' | 'typing' | 'tile';
+  prompt: string;
+  subPrompt?: string;
+  hintText?: string;
+  audioText?: string;
+  choices?: string[];
+  answerIndex?: number;
+  expectedKana: string;
+  expectedKanji?: string;
+  tilePieces?: string[];
+  explanation: string;
+  vocabId: string;
+  formKey?: ConjugationFormKey;
+}
+
+export interface SpeedMatchPair {
+  id: string;
+  leftText: string;
+  leftSub?: string;
+  rightText: string;
+  rightSub?: string;
+  audioText: string;
+  vocabId: string;
+  formKey?: ConjugationFormKey;
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickWeightedWord(
+  current: VocabItem[],
+  previous: VocabItem[],
+  seenIds: Set<string>
+): VocabItem | null {
+  const freshCurrent = current.filter((w) => !seenIds.has(w.id));
+  const freshPrev = previous.filter((w) => !seenIds.has(w.id));
+
+  const usePrev = freshPrev.length > 0 && (freshCurrent.length === 0 || Math.random() < 0.35);
+  const pool = usePrev
+    ? freshPrev
+    : freshCurrent.length > 0
+    ? freshCurrent
+    : current.length > 0
+    ? current
+    : previous;
+
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function buildVocabQuestionForWord(
+  word: VocabItem,
+  allAllowedVocab: VocabItem[],
+  forGame: GeneratorGameMode,
+  allowListening: boolean,
+  variantIndex: number
+): DynamicQuestion {
+  const distractors = shuffle(
+    allAllowedVocab.filter(
+      (w) => w.id !== word.id && w.meaning !== word.meaning && w.hiragana !== word.hiragana
+    )
+  ).slice(0, 3);
+
+  const hasDistinctKanji = word.kanji !== word.hiragana && !word.kanji.includes(word.hiragana);
+
+  // TILE or TYPING mode: Ask Cantonese -> Hiragana (ZERO hiragana leak!)
+  if (forGame === 'tile' || forGame === 'typing') {
+    return {
+      id: `v-build-${word.id}-${variantIndex}`,
+      category: 'vocab',
+      mode: forGame,
+      prompt:
+        forGame === 'tile'
+          ? `請砌出「${word.meaning}」嘅日文平假名！`
+          : `「${word.meaning}」嘅日文平假名係咩？`,
+      hintText: hasDistinctKanji ? `漢字提示：${word.kanji}` : undefined,
+      audioText: word.hiragana,
+      expectedKana: word.hiragana,
+      expectedKanji: word.kanji,
+      tilePieces: word.hiragana.split(''),
+      explanation: `${word.meaning} ＝ ${word.kanji}（${word.hiragana}）。例句：${word.example.kanji}（${word.example.cantonese}）`,
+      vocabId: word.id,
+    };
+  }
+
+  // AUDIO SNIPER mode
+  if (forGame === 'audio' && allowListening) {
+    const correctLabel = `${word.kanji} — ${word.meaning}`;
+    const choices = shuffle([
+      correctLabel,
+      ...distractors.map((d) => `${d.kanji} — ${d.meaning}`),
+    ]);
+    return {
+      id: `v-sniper-${word.id}-${variantIndex}`,
+      category: 'vocab',
+      mode: 'audio',
+      prompt: '聽清楚日文讀音，狙擊正確嘅詞彙同廣東話意思！',
+      audioText: word.hiragana,
+      choices,
+      answerIndex: choices.indexOf(correctLabel),
+      expectedKana: word.hiragana,
+      expectedKanji: word.kanji,
+      explanation: `讀音「${word.hiragana}」＝ ${word.kanji}（${word.meaning}）。`,
+      vocabId: word.id,
+    };
+  }
+
+  // RPG / TEST mode: Rotate cleanly across leak-free formats; skip audio if allowListening === false
+  const variant = allowListening ? variantIndex % 4 : variantIndex % 3;
+  if (variant === 0 && hasDistinctKanji) {
+    const choices = shuffle([word.hiragana, ...distractors.map((d) => d.hiragana)]);
+    return {
+      id: `v-kanji-${word.id}-${variantIndex}`,
+      category: 'vocab',
+      mode: 'choice',
+      prompt: `漢字「${word.kanji}」嘅平假名讀音係咩？`,
+      audioText: word.hiragana,
+      choices,
+      answerIndex: choices.indexOf(word.hiragana),
+      expectedKana: word.hiragana,
+      expectedKanji: word.kanji,
+      explanation: `「${word.kanji}」讀做「${word.hiragana}」（${word.meaning}）。`,
+      vocabId: word.id,
+    };
+  }
+  if (variant === 1) {
+    const choices = shuffle([word.meaning, ...distractors.map((d) => d.meaning)]);
+    // 廣東話學員識漢字，唔好同時顯示漢字＋平假名！隨機二選一（60% 純平假名練讀音、40% 純漢字）
+    const displayWord =
+      word.kanji === word.hiragana
+        ? word.hiragana
+        : Math.random() < 0.6
+        ? word.hiragana
+        : word.kanji;
+    return {
+      id: `v-mean-${word.id}-${variantIndex}`,
+      category: 'vocab',
+      mode: 'choice',
+      prompt: `「${displayWord}」嘅廣東話意思係咩？`,
+      audioText: word.hiragana,
+      choices,
+      answerIndex: choices.indexOf(word.meaning),
+      expectedKana: word.hiragana,
+      expectedKanji: word.kanji,
+      explanation: `${word.kanji}（${word.hiragana}）＝ ${word.meaning}。例句：${word.example.kanji}`,
+      vocabId: word.id,
+    };
+  }
+  if (variant === 3 && allowListening) {
+    const correctLabel = `${word.kanji}（${word.meaning}）`;
+    const choices = shuffle([
+      correctLabel,
+      ...distractors.map((d) => `${d.kanji}（${d.meaning}）`),
+    ]);
+    return {
+      id: `v-audio-${word.id}-${variantIndex}`,
+      category: 'vocab',
+      mode: 'audio',
+      prompt: '聽日文發音，揀出正確詞彙！',
+      audioText: word.hiragana,
+      choices,
+      answerIndex: choices.indexOf(correctLabel),
+      expectedKana: word.hiragana,
+      expectedKanji: word.kanji,
+      explanation: `讀音「${word.hiragana}」＝ ${word.kanji}（${word.meaning}）。`,
+      vocabId: word.id,
+    };
+  }
+
+  return {
+    id: `v-type-${word.id}-${variantIndex}`,
+    category: 'vocab',
+    mode: 'typing',
+    prompt: `請輸入「${word.meaning}」嘅日文平假名！`,
+    hintText: hasDistinctKanji ? `漢字提示：${word.kanji}` : undefined,
+    audioText: word.hiragana,
+    expectedKana: word.hiragana,
+    expectedKanji: word.kanji,
+    explanation: `${word.meaning} ＝ ${word.kanji}（${word.hiragana}）。`,
+    vocabId: word.id,
+  };
+}
+
+/**
+ * 100% 無劇透、支援「全課所有詞彙覆蓋 (`allCurrentChapterVocab`)」同「靜音自動換文字題 (`allowListening: false`)」
+ */
+export function generateChapterQuestions(options: {
+  chapterOrder: number;
+  focus: PracticeFocus;
+  count: number;
+  forGame?: GeneratorGameMode;
+  includePrevious?: boolean;
+  allCurrentChapterVocab?: boolean;
+  allowListening?: boolean;
+  excludeIds?: Set<string>;
+}): DynamicQuestion[] {
+  const {
+    chapterOrder,
+    focus,
+    count,
+    forGame = 'rpg',
+    includePrevious = true,
+    allCurrentChapterVocab = false,
+    allowListening = true,
+    excludeIds = new Set<string>(),
+  } = options;
+
+  const pool = getCumulativePool(chapterOrder);
+  const currentVocab = pool.currentChapterVocab;
+  const prevVocab = includePrevious ? pool.previousChaptersVocab : [];
+  const allAllowedVocab = includePrevious ? pool.allAllowedVocab : currentVocab;
+  const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
+
+  // Special Mode: Vocab Test MUST cover 100% of all words in the current chapter!
+  if (allCurrentChapterVocab && focus === 'vocab') {
+    const shuffledCurrent = shuffle(currentVocab);
+    return shuffledCurrent.map((word, i) =>
+      buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
+    );
+  }
+
+  const conjugatableCurrent = currentVocab.filter((w) => isConjugatable(w.pos));
+  const conjugatablePrev = prevVocab.filter((w) => isConjugatable(w.pos));
+
+  const seen = new Set<string>(excludeIds);
+  const questions: DynamicQuestion[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const canDoTense =
+      allowedForms.length > 0 && (conjugatableCurrent.length > 0 || conjugatablePrev.length > 0);
+    const wantTense =
+      focus === 'tense' ? canDoTense : focus === 'vocab' ? false : canDoTense && Math.random() < 0.48;
+
+    if (wantTense) {
+      const word = pickWeightedWord(conjugatableCurrent, conjugatablePrev, seen);
+      if (!word) continue;
+
+      const applicable = getApplicableForms(word.pos).filter((f) => allowedForms.includes(f));
+      if (applicable.length === 0) continue;
+
+      const currentApplicable = applicable.filter((f) => pool.currentChapterForms.includes(f));
+      const formPool =
+        currentApplicable.length > 0 && Math.random() < 0.55 ? currentApplicable : applicable;
+      const formKey = formPool[Math.floor(Math.random() * formPool.length)];
+      const conj = conjugateWord(word, formKey);
+      if (!conj) continue;
+
+      seen.add(word.id);
+
+      const otherForms = shuffle(
+        getApplicableForms(word.pos)
+          .filter((f) => f !== formKey)
+          .map((f) => conjugateWord(word, f)?.fullKana)
+          .filter((v): v is string => Boolean(v) && v !== conj.fullKana)
+      ).slice(0, 3);
+
+      const choices = shuffle([conj.fullKana, ...otherForms]);
+      const tiles = [conj.stemKana, ...conj.endingKana.split('')].filter(Boolean);
+
+      if (forGame === 'audio' && allowListening) {
+        const formChoices = shuffle([
+          FORM_META_MAP[formKey].label,
+          ...shuffle(
+            allowedForms
+              .filter((f) => f !== formKey)
+              .map((f) => FORM_META_MAP[f].label)
+          ).slice(0, 3),
+        ]);
+        questions.push({
+          id: `t-audio-${word.id}-${formKey}-${i}`,
+          category: 'tense',
+          mode: 'audio',
+          prompt: `聽呢個動詞活用發音（「${word.kanji}」），請問佢係邊種時態？`,
+          audioText: conj.fullKana,
+          choices: formChoices,
+          answerIndex: formChoices.indexOf(FORM_META_MAP[formKey].label),
+          expectedKana: conj.fullKana,
+          expectedKanji: conj.fullKanji,
+          explanation: `讀音係「${conj.fullKana}（${conj.fullKanji}）」＝ ${FORM_META_MAP[formKey].label}。${conj.explanation}`,
+          vocabId: word.id,
+          formKey,
+        });
+      } else {
+        const mode: DynamicQuestion['mode'] =
+          forGame === 'tile'
+            ? 'tile'
+            : forGame === 'typing'
+            ? 'typing'
+            : i % 2 === 0
+            ? 'typing'
+            : 'choice';
+
+        const baseDisplay =
+          word.kanji === word.hiragana
+            ? word.hiragana
+            : Math.random() < 0.5
+            ? word.hiragana
+            : word.kanji;
+
+        questions.push({
+          id: `t-${word.id}-${formKey}-${i}`,
+          category: 'tense',
+          mode,
+          prompt: `將「${baseDisplay}」變成【${FORM_META_MAP[formKey].label}】`,
+          subPrompt: `詞義：${word.meaning}`,
+          audioText: conj.fullKana,
+          choices,
+          answerIndex: choices.indexOf(conj.fullKana),
+          expectedKana: conj.fullKana,
+          expectedKanji: conj.fullKanji,
+          tilePieces: tiles,
+          explanation: `${conj.fullKanji}（${conj.fullKana}）— ${conj.explanation}`,
+          vocabId: word.id,
+          formKey,
+        });
+      }
+    } else {
+      const word = pickWeightedWord(currentVocab, prevVocab, seen);
+      if (!word) continue;
+      seen.add(word.id);
+      questions.push(
+        buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
+      );
+    }
+  }
+
+  return shuffle(questions);
+}
+
+/**
+ * 即時將一條聽力題換成一條非聽力文字題（當學員唔方便聽聲時）
+ */
+export function generateNonListeningReplacement(
+  chapterOrder: number,
+  focus: PracticeFocus,
+  excludeVocabIds: Set<string> = new Set()
+): DynamicQuestion | null {
+  const list = generateChapterQuestions({
+    chapterOrder,
+    focus,
+    count: 1,
+    forGame: 'rpg',
+    allowListening: false,
+    excludeIds: excludeVocabIds,
+  });
+  return list[0] ?? null;
+}
+
+export function generateSpeedMatchPairs(
+  chapterOrder: number,
+  focus: PracticeFocus,
+  pairCount = 5
+): SpeedMatchPair[] {
+  const pool = getCumulativePool(chapterOrder);
+  const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
+  const conjugatableAll = pool.allAllowedVocab.filter((w) => isConjugatable(w.pos));
+  const seen = new Set<string>();
+  const pairs: SpeedMatchPair[] = [];
+
+  for (let i = 0; i < pairCount; i++) {
+    const canTense = allowedForms.length > 0 && conjugatableAll.length > 0;
+    const useTense = focus === 'tense' ? canTense : focus === 'vocab' ? false : canTense && i % 2 === 1;
+
+    if (useTense) {
+      const word = pickWeightedWord(
+        pool.currentChapterVocab.filter((w) => isConjugatable(w.pos)),
+        pool.previousChaptersVocab.filter((w) => isConjugatable(w.pos)),
+        seen
+      );
+      if (!word) continue;
+      const applicable = getApplicableForms(word.pos).filter((f) => allowedForms.includes(f));
+      if (applicable.length === 0) continue;
+      const formKey = applicable[Math.floor(Math.random() * applicable.length)];
+      const conj = conjugateWord(word, formKey);
+      if (!conj) continue;
+      seen.add(word.id);
+
+      const leftDisplay =
+        word.kanji === word.hiragana
+          ? word.hiragana
+          : Math.random() < 0.5
+          ? word.hiragana
+          : word.kanji;
+
+      pairs.push({
+        id: `m-t-${word.id}-${formKey}-${i}`,
+        leftText: leftDisplay,
+        leftSub: `→ ${FORM_META_MAP[formKey].label}`,
+        rightText: conj.fullKanji,
+        rightSub: conj.fullKana,
+        audioText: conj.fullKana,
+        vocabId: word.id,
+        formKey,
+      });
+    } else {
+      const word = pickWeightedWord(pool.currentChapterVocab, pool.previousChaptersVocab, seen);
+      if (!word) continue;
+      seen.add(word.id);
+
+      const leftDisplay =
+        word.kanji === word.hiragana
+          ? word.hiragana
+          : Math.random() < 0.6
+          ? word.hiragana
+          : word.kanji;
+
+      pairs.push({
+        id: `m-v-${word.id}-${i}`,
+        leftText: leftDisplay,
+        rightText: word.meaning,
+        audioText: word.hiragana,
+        vocabId: word.id,
+      });
+    }
+  }
+
+  return pairs;
+}

@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', system-ui, sans-serif;
+  }
+
+  .font-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  }
+}
+
+@layer components {
+  .stationery-card {
+    @apply bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 rounded-2xl shadow-stationery;
+  }
+
+  .arcade-btn {
+    @apply font-semibold rounded-xl transition-all duration-150 active:translate-y-0.5;
+  }
+
+  .washi-grid {
+    background-image: radial-gradient(rgba(26, 27, 38, 0.06) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .dark .washi-grid {
+    background-image: radial-gradient(rgba(253, 251, 247, 0.05) 1px, transparent 1px);
+  }
+}
+
+@keyframes pop {
+  0% { transform: scale(0.92); opacity: 0.6; }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.animate-pop {
+  animation: pop 0.24s ease-out;
+}
+
+.animate-shake {
+  animation: shake 0.32s ease-in-out;
+}
