@@ -46,11 +46,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
   const mistakeCount = Object.keys(progress.mistakeBank).length;
 
   const navItems: Array<{ id: AppView; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'dashboard', label: '主頁', icon: <LayoutDashboard size={15} /> },
-    { id: 'kana', label: '50音', icon: <Grid size={15} /> },
+    { id: 'dashboard', label: '道場主頁', icon: <LayoutDashboard size={15} /> },
+    { id: 'kana', label: '50音道場', icon: <Grid size={15} /> },
     { id: 'path', label: '學習路線', icon: <Compass size={15} /> },
-    { id: 'vocab', label: '詞彙庫', icon: <BookOpen size={15} /> },
-    { id: 'grammar', label: '文法庫', icon: <BookMarked size={15} /> },
+    { id: 'vocab', label: 'N5/N4詞庫', icon: <BookOpen size={15} /> },
+    { id: 'grammar', label: 'N5/N4文法庫', icon: <BookMarked size={15} /> },
     { id: 'conjugation', label: '活用道場', icon: <Swords size={15} /> },
     { id: 'mistakes', label: '錯題庫', icon: <ShieldAlert size={15} />, badge: mistakeCount },
     { id: 'jlpt', label: 'JLPT模擬試', icon: <GraduationCap size={15} /> },
@@ -64,8 +64,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 backdrop-blur-md bg-washi-50/90 dark:bg-ink-900/90 border-b border-washi-200 dark:border-ink-700">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 backdrop-blur-md bg-washi-50/95 dark:bg-ink-900/95 border-b border-washi-200 dark:border-ink-700">
+        {/* Row 1: Brand Logo + Right Status & Quick Controls (Zero Overlap at any width) */}
+        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
           {/* Logo */}
           <button
             onClick={() => onNavigate('dashboard')}
@@ -75,43 +76,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
               言
             </div>
             <div className="leading-tight">
-              <div className="font-display font-bold text-base tracking-tight flex items-center gap-1.5">
+              <div className="font-display font-bold text-base tracking-tight flex items-center gap-1.5 whitespace-nowrap">
                 言葉道場
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-vermilion-500/15 text-vermilion-600 dark:text-vermilion-500">
                   廣東話版
                 </span>
               </div>
-              <div className="text-[11px] text-ink-700/70 dark:text-washi-300/70 font-jp">
+              <div className="text-[11px] text-ink-700/70 dark:text-washi-300/70 font-jp whitespace-nowrap">
                 ことば道場 · 50音→N4
               </div>
             </div>
           </button>
-
-          {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center gap-1 min-w-0">
-            {navItems.map((item) => {
-              const active = activeView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onNavigate(item.id)}
-                  className={`relative px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
-                    active
-                      ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
-                      : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-vermilion-500 text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
 
           {/* Right Controls */}
           <div className="flex items-center gap-2 shrink-0">
@@ -184,31 +159,33 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
           </div>
         </div>
 
-        {/* Compact / Tablet / Mobile Sub Navigation */}
-        <div className="xl:hidden overflow-x-auto border-t border-washi-200 dark:border-ink-700 px-3 py-2 flex items-center gap-1.5">
-          {navItems.map((item) => {
-            const active = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => onNavigate(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap ${
-                  active
-                    ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900'
-                    : 'bg-white dark:bg-ink-800 text-ink-700 dark:text-washi-200 border border-washi-200 dark:border-ink-700'
-                }`}
-              >
-                {item.icon}
-                {item.label}
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-vermilion-500 text-white text-[10px]">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {/* Row 2: Dedicated Full-Width Navigation Bar (Zero overlap on all screen sizes) */}
+        <nav className="border-t border-washi-200/80 dark:border-ink-700/80 bg-washi-100/60 dark:bg-ink-900/60">
+          <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center lg:justify-center gap-1.5 overflow-x-auto">
+            {navItems.map((item) => {
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => onNavigate(item.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
+                    active
+                      ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                      : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/80 dark:hover:bg-ink-800'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-vermilion-500 text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </header>
 
       {/* Account & Cloud Sync Modal */}
