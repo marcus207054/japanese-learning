@@ -12,14 +12,20 @@ export const isGeminiConfigured = true;
  */
 export async function generateGeminiChapterQuestions(options: {
   chapterOrder: number;
+  fromChapterOrder?: number;
   focus: PracticeFocus;
   count?: number;
 }): Promise<DynamicQuestion[]> {
-  const { chapterOrder, focus, count = 10 } = options;
+  const { chapterOrder, fromChapterOrder, focus, count = 10 } = options;
   const pool = getCumulativePool(chapterOrder);
   const currentChapter = CHAPTERS.find((c) => c.order === chapterOrder);
 
-  const learnedChapters = CHAPTERS.filter((c) => c.order <= chapterOrder && !c.isVocabOnly);
+  const learnedChapters = CHAPTERS.filter(
+    (c) =>
+      c.order <= chapterOrder &&
+      (fromChapterOrder ? c.order >= fromChapterOrder : true) &&
+      !c.isVocabOnly
+  );
   const forbiddenChapters = CHAPTERS.filter((c) => c.order > chapterOrder && !c.isVocabOnly);
 
   const allowedGrammarList = learnedChapters

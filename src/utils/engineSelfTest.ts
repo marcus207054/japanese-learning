@@ -139,11 +139,19 @@ assertEqual(calculateUnitAverageGrade({ vocab: 'B', tense: 'B', boss: 'C' }) ?? 
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', boss: 'A+' }, true) ?? '', 'A+', 'vocab-only 2-test avg -> A+');
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', tense: 'A', boss: 'F' }) ?? 'WIP', 'WIP', '2 passed + 1 failed (F) -> must remain WIP');
 
-// 6. Milestone Cumulative Grand Exam Tests (All 6 Milestones)
+// 6. Milestone Cumulative Grand Exam Tests (All 6 Milestones × Recent 36Q & Overall 50Q × Vocab/Tense/Mixed)
+let totalMilestoneTracks = 0;
 for (const ms of MILESTONE_EXAMS) {
-  const qs = generateMilestoneQuestions(ms, true);
-  if (qs.length < ms.questionCount - 2) {
-    throw new Error(`Milestone ${ms.id} generated too few questions: ${qs.length} < ${ms.questionCount}`);
+  for (const track of ms.tracks) {
+    for (const focus of ['vocab', 'tense', 'mixed'] as const) {
+      const qs = generateMilestoneQuestions(track, focus, true);
+      if (qs.length < track.questionCount - 2) {
+        throw new Error(
+          `Milestone ${track.id} (${focus}) generated too few questions: ${qs.length} < ${track.questionCount}`
+        );
+      }
+    }
+    totalMilestoneTracks++;
   }
 }
 
@@ -151,4 +159,4 @@ console.log(`✅ All ${tests.length + 6} engine tests passed!`);
 console.log(`✅ All 24 chapters balanced (${CHAPTER_VOCAB.length} unique words) & 200 tile/typing prompts verified leak-free!`);
 console.log(`✅ All 21 grammar/tense chapters verified: ${totalConceptsVerified} core concepts each have >= 6 randomized questions!`);
 console.log(`✅ Grading & Hanko unit average stamp tests passed!`);
-console.log(`✅ All ${MILESTONE_EXAMS.length} Milestone Cumulative Grand Exams verified (36–54 Qs each)!`);
+console.log(`✅ All ${MILESTONE_EXAMS.length} Milestones (${totalMilestoneTracks} tracks × vocab/tense/boss) verified (36Q recent / 50Q overall)!`);

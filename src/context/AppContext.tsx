@@ -443,10 +443,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const existingGrades = prev.chapterTestGrades?.[chapterId] ?? {};
       const bestGrade = pickHigherGrade(existingGrades[testKind], grade);
       const unlocked = new Set(prev.unlockedUnitIds);
-      unlocked.add(chapterId);
+      if (chapterIndex >= 0) {
+        unlocked.add(chapterId);
+      }
       const completedBoss = new Set(prev.completedBossUnitIds);
 
-      if (allPassed) {
+      if (chapterIndex >= 0 && allPassed) {
         completedBoss.add(chapterId);
         if (nextChapter) unlocked.add(nextChapter.id);
       }
