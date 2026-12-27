@@ -210,6 +210,18 @@ export const LearningPath: React.FC = () => {
     const passed = progress.chapterTestsPassed?.[ch.id] ?? {};
     const grades = progress.chapterTestGrades?.[ch.id];
     const unitAvgGrade = calculateUnitAverageGrade(grades, ch.isVocabOnly);
+    const hasAnyProgress = Boolean(
+      passed.vocab ||
+        passed.tense ||
+        passed.boss ||
+        grades?.vocab ||
+        grades?.tense ||
+        grades?.boss ||
+        getSavedChapterTest(ch.id, 'vocab')?.idx ||
+        getSavedChapterTest(ch.id, 'tense')?.idx ||
+        getSavedChapterTest(ch.id, 'boss')?.idx
+    );
+    const unitStampValue = unitAvgGrade ?? (unlocked ? (hasAnyProgress ? 'WIP' : 'PENDING') : null);
     const wordsCount = getVocabForChapterOnly(ch.id).length;
 
     return (
@@ -219,8 +231,8 @@ export const LearningPath: React.FC = () => {
           !unlocked ? 'opacity-80' : 'hover:border-vermilion-500 hover:-translate-y-0.5'
         }`}
       >
-        {unitAvgGrade && (
-          <GradeStamp grade={unitAvgGrade} variant="overlay" size="md" />
+        {unitStampValue && (
+          <GradeStamp grade={unitStampValue} variant="overlay" size="md" />
         )}
         <div className="relative z-10 space-y-2">
           <div className={`h-1.5 w-full rounded-full bg-gradient-to-r ${ch.color}`} />
@@ -457,9 +469,21 @@ export const LearningPath: React.FC = () => {
 
       {/* Chapter Header */}
       <div className="relative overflow-hidden stationery-card p-6 space-y-4">
-        {unitOverallGrade && (
-          <GradeStamp grade={unitOverallGrade} variant="overlay" size="lg" />
-        )}
+        <GradeStamp
+          grade={
+            unitOverallGrade ??
+            (passed.vocab ||
+            passed.tense ||
+            passed.boss ||
+            getSavedChapterTest(selectedChapter.id, 'vocab')?.idx ||
+            getSavedChapterTest(selectedChapter.id, 'tense')?.idx ||
+            getSavedChapterTest(selectedChapter.id, 'boss')?.idx
+              ? 'WIP'
+              : 'PENDING')
+          }
+          variant="overlay"
+          size="lg"
+        />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-washi-100 dark:bg-ink-900 flex items-center justify-center text-3xl border border-washi-200 dark:border-ink-700">
@@ -788,9 +812,14 @@ export const LearningPath: React.FC = () => {
           <div className="grid md:grid-cols-2 gap-4">
             {/* Test 1: Vocab Test */}
             <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.vocab ? 'border-matcha-500/50' : ''}`}>
-              {chapterGrades?.vocab && (
-                <GradeStamp grade={chapterGrades.vocab} variant="overlay" size="lg" />
-              )}
+              <GradeStamp
+                grade={
+                  chapterGrades?.vocab ??
+                  (getSavedChapterTest(selectedChapter.id, 'vocab')?.idx ? 'WIP' : 'PENDING')
+                }
+                variant="overlay"
+                size="lg"
+              />
               <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">
                   <span className="text-emerald-600 dark:text-emerald-400">必考項目 1</span>
@@ -819,9 +848,14 @@ export const LearningPath: React.FC = () => {
             {/* Test 2: Tense Test (Hidden for Vocab-Only breather units) */}
             {!selectedChapter.isVocabOnly && (
               <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.tense ? 'border-matcha-500/50' : ''}`}>
-                {chapterGrades?.tense && (
-                  <GradeStamp grade={chapterGrades.tense} variant="overlay" size="lg" />
-                )}
+                <GradeStamp
+                  grade={
+                    chapterGrades?.tense ??
+                    (getSavedChapterTest(selectedChapter.id, 'tense')?.idx ? 'WIP' : 'PENDING')
+                  }
+                  variant="overlay"
+                  size="lg"
+                />
                 <div className="relative z-10 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs font-black">
                     <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
@@ -853,9 +887,14 @@ export const LearningPath: React.FC = () => {
 
             {/* Test 3: Boss Battle */}
             <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${passed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
-              {chapterGrades?.boss && (
-                <GradeStamp grade={chapterGrades.boss} variant="overlay" size="lg" />
-              )}
+              <GradeStamp
+                grade={
+                  chapterGrades?.boss ??
+                  (getSavedChapterTest(selectedChapter.id, 'boss')?.idx ? 'WIP' : 'PENDING')
+                }
+                variant="overlay"
+                size="lg"
+              />
               <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">
                   <span className="text-vermilion-500">必考項目 {selectedChapter.isVocabOnly ? '2' : '3'}</span>

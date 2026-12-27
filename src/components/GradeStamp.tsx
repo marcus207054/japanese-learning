@@ -2,28 +2,34 @@ import React, { useId } from 'react';
 import { TestGrade } from '../types';
 import { GRADE_META } from '../utils/gradingEngine';
 
+export type StampValue = TestGrade | 'PENDING' | 'WIP';
+
 interface GradeStampProps {
-  grade: TestGrade;
+  grade: StampValue;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'badge' | 'overlay';
   caption?: string;
   className?: string;
 }
 
-const BADGE_XS_STYLE: Record<TestGrade, string> = {
+const BADGE_XS_STYLE: Record<StampValue, string> = {
   'A+': 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/10',
   A: 'border-vermilion-500 text-vermilion-600 dark:text-vermilion-400 bg-vermilion-500/10',
   B: 'border-indigojp-500 text-indigojp-600 dark:text-indigo-300 bg-indigojp-500/10',
   C: 'border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-500/10',
   F: 'border-rose-600 text-rose-600 dark:text-rose-400 bg-rose-500/10',
+  WIP: 'border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-500/10',
+  PENDING: 'border-washi-300 dark:border-ink-600 text-ink-700/60 dark:text-washi-300/60 bg-washi-100/60 dark:bg-ink-900/60',
 };
 
-const INK_COLOR_CLASS: Record<TestGrade, string> = {
+const INK_COLOR_CLASS: Record<StampValue, string> = {
   'A+': 'text-amber-600 dark:text-amber-400',
   A: 'text-vermilion-600 dark:text-vermilion-500',
   B: 'text-indigojp-600 dark:text-indigo-400',
   C: 'text-teal-700 dark:text-teal-400',
   F: 'text-rose-600 dark:text-rose-500',
+  WIP: 'text-amber-600 dark:text-amber-400',
+  PENDING: 'text-ink-700 dark:text-washi-300',
 };
 
 /**
@@ -58,7 +64,13 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
-  const meta = GRADE_META[grade];
+  const isStatusStamp = grade === 'PENDING' || grade === 'WIP';
+  const meta = isStatusStamp
+    ? {
+        label: grade === 'WIP' ? '進行中' : '未完成',
+        description: grade === 'WIP' ? '測驗進行中（已有存檔）' : '尚未考取評級印章',
+      }
+    : GRADE_META[grade];
 
   if (size === 'xs') {
     return (
@@ -66,16 +78,27 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
         title={`${meta.label}（${meta.description}）`}
         className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border font-black text-[10px] leading-none tracking-tight ${BADGE_XS_STYLE[grade]} ${className}`}
       >
-        {grade}
+        {grade === 'PENDING' ? '未考' : grade === 'WIP' ? '進行中' : grade}
       </span>
     );
   }
 
   const inkCls = INK_COLOR_CLASS[grade];
-  const isTwoChar = grade.length > 1;
+  const centerText = grade === 'PENDING' ? '?' : grade === 'WIP' ? 'WIP' : grade;
+  const arcText = grade === 'PENDING' ? 'PENDING' : grade === 'WIP' ? 'PENDING' : 'GRADE';
+  const centerFontSize =
+    grade === 'WIP' ? '40' : centerText.length > 1 ? '74' : '90';
+  const centerLetterSpacing = grade === 'WIP' ? '2' : centerText.length > 1 ? '-4' : '0';
   const maskId = `stamp-distress-${uid}`;
   const topArcId = `stamp-top-arc-${uid}`;
   const botArcId = `stamp-bot-arc-${uid}`;
+
+  const overlayOpacityClass =
+    grade === 'PENDING'
+      ? 'opacity-[0.12] dark:opacity-[0.16]'
+      : grade === 'WIP'
+      ? 'opacity-[0.20] dark:opacity-[0.25]'
+      : 'opacity-[0.27] dark:opacity-[0.34]';
 
   const wrapperSizeClass =
     variant === 'overlay'
@@ -95,7 +118,7 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
       aria-hidden={variant === 'overlay' ? true : undefined}
       className={`${
         variant === 'overlay'
-          ? 'pointer-events-none select-none absolute z-0 opacity-[0.27] dark:opacity-[0.34] -rotate-12'
+          ? `pointer-events-none select-none absolute z-0 ${overlayOpacityClass} -rotate-12`
           : 'relative inline-flex items-center justify-center select-none shrink-0 -rotate-6 drop-shadow-sm'
       } ${wrapperSizeClass} ${inkCls} ${className}`}
     >
@@ -162,45 +185,45 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
           {/* Center medallion ring */}
           <circle cx="110" cy="110" r="50" fill="none" strokeWidth="3.2" />
 
-          {/* Top curved "GRADE" */}
+          {/* Top curved arc text */}
           <text
             stroke="none"
-            fontSize="19"
+            fontSize={isStatusStamp ? '16' : '19'}
             fontWeight="900"
-            letterSpacing="6"
+            letterSpacing={isStatusStamp ? '4.5' : '6'}
             fontFamily="Georgia, 'Times New Roman', serif"
           >
             <textPath href={`#${topArcId}`} startOffset="50%" textAnchor="middle">
-              GRADE
+              {arcText}
             </textPath>
           </text>
 
-          {/* Bottom curved "GRADE" */}
+          {/* Bottom curved arc text */}
           <text
             stroke="none"
-            fontSize="19"
+            fontSize={isStatusStamp ? '16' : '19'}
             fontWeight="900"
-            letterSpacing="6"
+            letterSpacing={isStatusStamp ? '4.5' : '6'}
             fontFamily="Georgia, 'Times New Roman', serif"
           >
             <textPath href={`#${botArcId}`} startOffset="50%" textAnchor="middle">
-              GRADE
+              {arcText}
             </textPath>
           </text>
 
-          {/* Huge Bold Center Grade Letter */}
+          {/* Huge Bold Center Grade Letter / Status */}
           <text
             x="110"
             y="114"
             textAnchor="middle"
             dominantBaseline="central"
             stroke="none"
-            fontSize={isTwoChar ? '74' : '90'}
+            fontSize={centerFontSize}
             fontWeight="900"
-            letterSpacing={isTwoChar ? '-4' : '0'}
+            letterSpacing={centerLetterSpacing}
             fontFamily="Georgia, 'Times New Roman', serif"
           >
-            {grade}
+            {centerText}
           </text>
         </g>
       </svg>
