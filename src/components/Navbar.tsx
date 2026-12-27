@@ -46,14 +46,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
   const mistakeCount = Object.keys(progress.mistakeBank).length;
 
   const navItems: Array<{ id: AppView; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'dashboard', label: '道場主頁', icon: <LayoutDashboard size={18} /> },
-    { id: 'kana', label: '50音道場', icon: <Grid size={18} /> },
-    { id: 'path', label: '學習路線', icon: <Compass size={18} /> },
-    { id: 'vocab', label: 'N5/N4詞庫', icon: <BookOpen size={18} /> },
-    { id: 'grammar', label: 'N5/N4文法庫', icon: <BookMarked size={18} /> },
-    { id: 'conjugation', label: '活用道場', icon: <Swords size={18} /> },
-    { id: 'mistakes', label: '錯題庫', icon: <ShieldAlert size={18} />, badge: mistakeCount },
-    { id: 'jlpt', label: 'JLPT模擬試', icon: <GraduationCap size={18} /> },
+    { id: 'dashboard', label: '主頁', icon: <LayoutDashboard size={15} /> },
+    { id: 'kana', label: '50音', icon: <Grid size={15} /> },
+    { id: 'path', label: '學習路線', icon: <Compass size={15} /> },
+    { id: 'vocab', label: '詞彙庫', icon: <BookOpen size={15} /> },
+    { id: 'grammar', label: '文法庫', icon: <BookMarked size={15} /> },
+    { id: 'conjugation', label: '活用道場', icon: <Swords size={15} /> },
+    { id: 'mistakes', label: '錯題庫', icon: <ShieldAlert size={15} />, badge: mistakeCount },
+    { id: 'jlpt', label: 'JLPT模擬試', icon: <GraduationCap size={15} /> },
   ];
 
   const toggleSpeed = () => {
@@ -88,14 +88,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
           </button>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1 min-w-0">
             {navItems.map((item) => {
               const active = activeView === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => onNavigate(item.id)}
-                  className={`relative px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition-all ${
+                  className={`relative px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
                     active
                       ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
                       : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
@@ -184,8 +184,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
           </div>
         </div>
 
-        {/* Mobile Sub Navigation */}
-        <div className="lg:hidden overflow-x-auto border-t border-washi-200 dark:border-ink-700 px-3 py-2 flex items-center gap-1.5">
+        {/* Compact / Tablet / Mobile Sub Navigation */}
+        <div className="xl:hidden overflow-x-auto border-t border-washi-200 dark:border-ink-700 px-3 py-2 flex items-center gap-1.5">
           {navItems.map((item) => {
             const active = activeView === item.id;
             return (
