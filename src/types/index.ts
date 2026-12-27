@@ -1,4 +1,5 @@
 export type JLPTLevel = 'N5' | 'N4';
+export type TestGrade = 'A+' | 'A' | 'B' | 'C' | 'F';
 
 export type PartOfSpeech =
   | 'godan'      // 五段動詞 (う動詞 / 第一類)
@@ -234,6 +235,7 @@ export interface UserProgress {
   completedDrillUnitIds: string[];
   completedBossUnitIds: string[];
   chapterTestsPassed?: Record<string, { vocab?: boolean; tense?: boolean; boss?: boolean }>;
+  chapterTestGrades?: Record<string, { vocab?: TestGrade; tense?: TestGrade; boss?: TestGrade }>;
   srsCards: Record<string, SRSCardState>;
   mistakeBank: Record<string, MistakeItem>;
   daily: DailyProgress;

@@ -42,13 +42,21 @@ import {
   SavedChapterTest,
 } from '../utils/testSaveStore';
 import { getRomajiKanaPreview, matchesVocabSearch } from '../utils/japaneseSearch';
+import { calculateUnitAverageGrade } from '../utils/gradingEngine';
+import { GradeStamp } from './GradeStamp';
 import { PartOfSpeech } from '../types';
 
 type ChapterTab = 'vocab-learn' | 'tense-learn' | 'arcade' | 'test';
 type ArcadeKind = 'mixture' | 'word-drop' | 'speed-match' | 'tile' | 'audio-sniper' | 'handwriting';
 
 export const LearningPath: React.FC = () => {
-  const { progress, completeUnitLesson, recordChapterTestPass, unlockUnit } = useApp();
+  const {
+    progress,
+    completeUnitLesson,
+    recordChapterTestPass,
+    recordChapterTestFail,
+    unlockUnit,
+  } = useApp();
 
   const [selectedChapter, setSelectedChapter] = useState<ChapterDefinition | null>(null);
   const [tab, setTab] = useState<ChapterTab>('vocab-learn');
@@ -200,6 +208,8 @@ export const LearningPath: React.FC = () => {
     const unlocked = progress.unlockedUnitIds.includes(ch.id);
     const allCleared = progress.completedBossUnitIds.includes(ch.id);
     const passed = progress.chapterTestsPassed?.[ch.id] ?? {};
+    const grades = progress.chapterTestGrades?.[ch.id];
+    const unitAvgGrade = calculateUnitAverageGrade(grades, ch.isVocabOnly);
     const wordsCount = getVocabForChapterOnly(ch.id).length;
 
     return (
@@ -245,7 +255,11 @@ export const LearningPath: React.FC = () => {
 
           <div className="flex items-start justify-between gap-2">
             <h2 className="font-display font-bold text-sm leading-snug">{ch.title}</h2>
-            <span className="text-2xl shrink-0">{ch.bossEmoji}</span>
+            {unitAvgGrade ? (
+              <GradeStamp grade={unitAvgGrade} size="sm" caption="總評" />
+            ) : (
+              <span className="text-2xl shrink-0">{ch.bossEmoji}</span>
+            )}
           </div>
 
           <p className="text-[11px] opacity-75 line-clamp-2">{ch.subtitle}</p>
@@ -262,17 +276,20 @@ export const LearningPath: React.FC = () => {
           </div>
 
           {unlocked && (
-            <div className="flex flex-wrap gap-1 text-[10px] font-bold pt-1">
-              <span className={passed.vocab ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-45'}>
-                {passed.vocab ? '✓' : '○'} 詞彙試
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold pt-1">
+              <span className={`inline-flex items-center gap-1 ${passed.vocab ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-55'}`}>
+                {passed.vocab ? '✓' : '○'} 詞彙
+                {grades?.vocab && <GradeStamp grade={grades.vocab} size="xs" />}
               </span>
               {!ch.isVocabOnly && (
-                <span className={passed.tense ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-45'}>
-                  · {passed.tense ? '✓' : '○'} 時態試
+                <span className={`inline-flex items-center gap-1 ${passed.tense ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-55'}`}>
+                  · {passed.tense ? '✓' : '○'} 時態
+                  {grades?.tense && <GradeStamp grade={grades.tense} size="xs" />}
                 </span>
               )}
-              <span className={passed.boss ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-45'}>
-                · {passed.boss ? '✓' : '○'} Boss戰
+              <span className={`inline-flex items-center gap-1 ${passed.boss ? 'text-matcha-600 dark:text-matcha-500' : 'opacity-55'}`}>
+                · {passed.boss ? '✓' : '○'} Boss
+                {grades?.boss && <GradeStamp grade={grades.boss} size="xs" />}
               </span>
             </div>
           )}
@@ -394,11 +411,16 @@ export const LearningPath: React.FC = () => {
           customQuestions={activeBattle.customQuestions}
           resumeSnapshot={activeBattle.resumeSnapshot}
           isPlacementSkip={activeBattle.isPlacementSkip}
-          onWin={() => {
+          onWin={(grade) => {
             if (activeBattle.isPlacementSkip) {
               unlockUnit(selectedChapter.id);
             } else {
-              recordChapterTestPass(selectedChapter.id, activeBattle.testKind);
+              recordChapterTestPass(selectedChapter.id, activeBattle.testKind, grade);
+            }
+          }}
+          onFail={() => {
+            if (!activeBattle.isPlacementSkip) {
+              recordChapterTestFail(selectedChapter.id, activeBattle.testKind);
             }
           }}
           onExit={goBackStep}
@@ -411,6 +433,8 @@ export const LearningPath: React.FC = () => {
   // CHAPTER DETAIL HUB
   // =========================================================================
   const passed = progress.chapterTestsPassed?.[selectedChapter.id] ?? {};
+  const chapterGrades = progress.chapterTestGrades?.[selectedChapter.id];
+  const unitOverallGrade = calculateUnitAverageGrade(chapterGrades, selectedChapter.isVocabOnly);
   const allTestsDone = selectedChapter.isVocabOnly
     ? Boolean(passed.vocab && passed.boss)
     : Boolean(passed.vocab && passed.tense && passed.boss);
@@ -455,12 +479,17 @@ export const LearningPath: React.FC = () => {
             </div>
           </div>
 
-          <button
-            onClick={() => completeUnitLesson(selectedChapter.id)}
-            className="px-4 py-2 rounded-xl bg-matcha-500/15 text-matcha-700 dark:text-matcha-300 font-bold text-xs hover:bg-matcha-500/25 shrink-0"
-          >
-            ✓ 標記本課已溫習（+75 XP）
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            {unitOverallGrade && (
+              <GradeStamp grade={unitOverallGrade} size="md" caption="單元總評" />
+            )}
+            <button
+              onClick={() => completeUnitLesson(selectedChapter.id)}
+              className="px-4 py-2 rounded-xl bg-matcha-500/15 text-matcha-700 dark:text-matcha-300 font-bold text-xs hover:bg-matcha-500/25 shrink-0"
+            >
+              ✓ 標記本課已溫習（+75 XP）
+            </button>
+          </div>
         </div>
 
         {/* 4 Separated Mode Tabs */}
@@ -737,27 +766,44 @@ export const LearningPath: React.FC = () => {
       {/* TAB 4: STRICT ALL-TESTS-PASSED GATEKEEPING */}
       {tab === 'test' && (
         <div className="space-y-4">
-          <div className="stationery-card p-4 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-            <span>
-              🔓 解鎖第 {Math.min(24, selectedChapter.order + 1)} 課條件：必須通過本課
-              {selectedChapter.isVocabOnly ? '全部 2 項測驗（詞彙試 ＋ Boss戰）' : '全部 3 項測驗（詞彙試 ＋ 時態試 ＋ Boss戰）'}！
-            </span>
-            <span className={allTestsDone ? 'text-matcha-600 dark:text-matcha-500' : 'text-vermilion-500'}>
-              {allTestsDone ? '✅ 已達標！下一課已解鎖' : '未全部通過'}
-            </span>
+          <div className="stationery-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+            <div className="space-y-1">
+              <div>
+                🔓 解鎖第 {Math.min(24, selectedChapter.order + 1)} 課條件：必須通過本課
+                {selectedChapter.isVocabOnly ? '全部 2 項測驗（詞彙試 ＋ Boss戰）' : '全部 3 項測驗（詞彙試 ＋ 時態試 ＋ Boss戰）'}！
+              </div>
+              <div className="text-[11px] font-medium opacity-75">
+                🏅 印章評級：0 錯 <strong>A+</strong> ｜ 錯 1–2 題 <strong>A</strong> ｜ 錯 3 題 <strong>B</strong> ｜ 錯 4 題+過關 <strong>C</strong> ｜ 用晒心心 <strong>F</strong>（單元總評＝各科平均）
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {unitOverallGrade && (
+                <GradeStamp grade={unitOverallGrade} size="sm" caption="總評" />
+              )}
+              <span className={allTestsDone ? 'text-matcha-600 dark:text-matcha-500' : 'text-vermilion-500'}>
+                {allTestsDone ? '✅ 已達標！下一課已解鎖' : '未全部通過'}
+              </span>
+            </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-4">
             {/* Test 1: Vocab Test */}
             <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.vocab ? 'border-matcha-500/50' : ''}`}>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-black">
-                  <span className="text-emerald-600 dark:text-emerald-400">必考項目 1</span>
-                  {passed.vocab && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-black">
+                      <span className="text-emerald-600 dark:text-emerald-400">必考項目 1</span>
+                      {passed.vocab && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
+                    </div>
+                    <h3 className="text-lg font-display font-bold">
+                      📖 詞彙專項測驗（全課 {chapterVocabOnly.length} 詞）
+                    </h3>
+                  </div>
+                  {chapterGrades?.vocab && (
+                    <GradeStamp grade={chapterGrades.vocab} size="sm" caption="詞彙" />
+                  )}
                 </div>
-                <h3 className="text-lg font-display font-bold">
-                  📖 詞彙專項測驗（全課 {chapterVocabOnly.length} 詞）
-                </h3>
                 <p className="text-xs opacity-80">
                   100% 覆蓋本課全部 {chapterVocabOnly.length} 個新詞（隨機順序零重複），混合漢字讀音、聽力同打字！
                 </p>
@@ -770,7 +816,7 @@ export const LearningPath: React.FC = () => {
                 {getSavedChapterTest(selectedChapter.id, 'vocab')?.idx
                   ? `繼續 / 重開詞彙試 (${getSavedChapterTest(selectedChapter.id, 'vocab')!.idx}/${getSavedChapterTest(selectedChapter.id, 'vocab')!.questions.length})`
                   : passed.vocab
-                  ? '重考詞彙試'
+                  ? '重考詞彙試（挑戰更高印章）'
                   : '開始詞彙測驗'}
               </button>
             </div>
@@ -779,13 +825,20 @@ export const LearningPath: React.FC = () => {
             {!selectedChapter.isVocabOnly && (
               <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.tense ? 'border-matcha-500/50' : ''}`}>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-black">
-                    <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
-                    {passed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-xs font-black">
+                        <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
+                        {passed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
+                      </div>
+                      <h3 className="text-lg font-display font-bold">
+                        ⚡ 時態與文法專項測驗（{tenseTestPlan?.totalQuestions ?? 24} 回合）
+                      </h3>
+                    </div>
+                    {chapterGrades?.tense && (
+                      <GradeStamp grade={chapterGrades.tense} size="sm" caption="時態" />
+                    )}
                   </div>
-                  <h3 className="text-lg font-display font-bold">
-                    ⚡ 時態與文法專項測驗（{tenseTestPlan?.totalQuestions ?? 24} 回合）
-                  </h3>
                   <p className="text-xs opacity-80">
                     100% 覆蓋本課全部 <strong>{tenseTestPlan?.conceptLabels.length ?? 4} 個概念</strong>（每個概念最少 6 題，全部隨機打亂）：
                     {tenseTestPlan && tenseTestPlan.conceptLabels.length > 0
@@ -801,7 +854,7 @@ export const LearningPath: React.FC = () => {
                   {getSavedChapterTest(selectedChapter.id, 'tense')?.idx
                     ? `繼續 / 重開時態試 (${getSavedChapterTest(selectedChapter.id, 'tense')!.idx}/${getSavedChapterTest(selectedChapter.id, 'tense')!.questions.length})`
                     : passed.tense
-                    ? '重考時態試'
+                    ? '重考時態試（挑戰更高印章）'
                     : '開始時態測驗'}
                 </button>
               </div>
@@ -810,13 +863,20 @@ export const LearningPath: React.FC = () => {
             {/* Test 3: Boss Battle */}
             <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${passed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-black">
-                  <span className="text-vermilion-500">必考項目 {selectedChapter.isVocabOnly ? '2' : '3'}</span>
-                  {passed.boss && <span className="text-matcha-600 dark:text-matcha-500">✓ 已擊敗</span>}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-black">
+                      <span className="text-vermilion-500">必考項目 {selectedChapter.isVocabOnly ? '2' : '3'}</span>
+                      {passed.boss && <span className="text-matcha-600 dark:text-matcha-500">✓ 已擊敗</span>}
+                    </div>
+                    <h3 className="text-lg font-display font-bold">
+                      {selectedChapter.bossEmoji} 綜合 Boss 戰：{selectedChapter.bossName}（24 回合）
+                    </h3>
+                  </div>
+                  {chapterGrades?.boss && (
+                    <GradeStamp grade={chapterGrades.boss} size="sm" caption="BOSS" />
+                  )}
                 </div>
-                <h3 className="text-lg font-display font-bold">
-                  {selectedChapter.bossEmoji} 綜合 Boss 戰：{selectedChapter.bossName}（24 回合）
-                </h3>
                 <p className="text-xs opacity-80">
                   24 回合隨機混合所有已學詞彙＋時態，3 連擊發動奧義！連同上述分科試全部通過即自動解鎖下一課！
                 </p>
@@ -836,7 +896,7 @@ export const LearningPath: React.FC = () => {
                 {getSavedChapterTest(selectedChapter.id, 'boss')?.idx
                   ? `繼續 / 重開 Boss 戰 (${getSavedChapterTest(selectedChapter.id, 'boss')!.idx}/${getSavedChapterTest(selectedChapter.id, 'boss')!.questions.length})`
                   : passed.boss
-                  ? '再戰章節 Boss'
+                  ? '再戰章節 Boss（挑戰更高印章）'
                   : '挑戰章節 Boss'}
               </button>
             </div>

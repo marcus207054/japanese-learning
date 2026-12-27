@@ -17,6 +17,9 @@ import {
   saveChapterTestSnapshot,
   SavedChapterTest,
 } from '../../utils/testSaveStore';
+import { TestGrade } from '../../types';
+import { calculateTestGrade, GRADE_META } from '../../utils/gradingEngine';
+import { GradeStamp } from '../GradeStamp';
 
 interface RpgBossBattleProps {
   chapter: ChapterDefinition;
@@ -25,7 +28,8 @@ interface RpgBossBattleProps {
   customQuestions?: DynamicQuestion[];
   resumeSnapshot?: SavedChapterTest | null;
   isPlacementSkip?: boolean;
-  onWin: () => void;
+  onWin: (grade: TestGrade) => void;
+  onFail?: () => void;
   onExit: () => void;
 }
 
@@ -43,6 +47,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
   resumeSnapshot = null,
   isPlacementSkip = false,
   onWin,
+  onFail,
   onExit,
 }) => {
   const { progress, updatePreferences, addXp, recordSRSReview, addMistake } = useApp();
@@ -201,7 +206,10 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
       });
       setPlayerHp((hp) => {
         const nextHp = Math.max(0, hp - 1);
-        if (nextHp === 0) setBattleState('lost');
+        if (nextHp === 0) {
+          setBattleState('lost');
+          onFail?.();
+        }
         return nextHp;
       });
       setTurnResult({
@@ -216,12 +224,15 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
     if (battleState !== 'fighting') return;
     if (idx + 1 >= questions.length) {
       const accuracy = Math.round((correctCount / Math.max(1, questions.length)) * 100);
+      const wrongCount = Math.max(0, maxHearts - playerHp);
       if (accuracy >= 70 && playerHp > 0) {
+        const earnedGrade = calculateTestGrade(wrongCount, false);
         setBossHp(0);
         setBattleState('won');
-        onWin();
+        onWin(earnedGrade);
       } else {
         setBattleState('lost');
+        onFail?.();
       }
       return;
     }
@@ -233,20 +244,35 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
 
   if (battleState !== 'fighting') {
     const accuracy = Math.round((correctCount / Math.max(1, questions.length)) * 100);
+    const wrongCount = Math.max(0, maxHearts - playerHp);
+    const finalGrade = calculateTestGrade(wrongCount, battleState === 'lost');
+    const gradeMeta = GRADE_META[finalGrade];
     return (
-      <div className="stationery-card p-8 text-center space-y-4 max-w-xl mx-auto animate-pop">
-        <div className="text-6xl">{battleState === 'won' ? '🏆' : '😵'}</div>
-        <h2 className="text-2xl font-display font-bold">
-          {battleState === 'won'
-            ? isPlacementSkip
-              ? `成功擊敗守關 Boss！第 ${chapter.order} 課已解鎖！`
-              : `大勝利！完成全部 ${questions.length} 回合（準確率 ${accuracy}%）！`
-            : `挑戰未達標（答啱 ${correctCount}/${questions.length}，${accuracy}%）`}
-        </h2>
+      <div className="stationery-card p-6 sm:p-8 text-center space-y-5 max-w-xl mx-auto animate-pop">
+        <div className="flex items-center justify-center gap-5">
+          <div className="text-5xl sm:text-6xl">{battleState === 'won' ? '🏆' : '😵'}</div>
+          <GradeStamp
+            grade={finalGrade}
+            size="lg"
+            caption={testKind === 'vocab' ? '詞彙試' : testKind === 'tense' ? '時態試' : 'BOSS'}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-xl sm:text-2xl font-display font-bold">
+            {battleState === 'won'
+              ? isPlacementSkip
+                ? `成功擊敗守關 Boss！第 ${chapter.order} 課已解鎖！`
+                : `大勝利！評級【${finalGrade} · ${gradeMeta.label}】`
+              : `挑戰失敗 · 評級【F · ${gradeMeta.label}】`}
+          </h2>
+          <div className="text-xs font-bold opacity-75">
+            答啱 {correctCount} / {questions.length} 題（準確率 {accuracy}% · 錯 {wrongCount} 題）
+          </div>
+        </div>
         <p className="text-sm opacity-80">
           {battleState === 'won'
-            ? '本項測驗已標記通過！記得完成本課全部必考測驗就會自動解鎖下一課。'
-            : '所有答錯嘅題目已經自動收入錯題庫，去復仇完再嚟挑機！'}
+            ? `${gradeMeta.description} 本項測驗印章已蓋妥！完成本課全部必考測驗即會自動計出單元總評印章並解鎖下一課。`
+            : '所有心心已用完（評級 F），所有答錯嘅題目已收入錯題庫，溫完隨時再嚟重考拎 A+！'}
         </p>
         <button
           onClick={onExit}

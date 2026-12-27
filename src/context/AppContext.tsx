@@ -4,8 +4,10 @@ import {
   ConjugationFormKey,
   JLPTAttemptResult,
   MistakeItem,
+  TestGrade,
   UserProgress,
 } from '../types';
+import { pickHigherGrade } from '../utils/gradingEngine';
 import { getDailyMissions, getTodayDateKey } from '../data/dailyMissions';
 import { CHAPTERS } from '../data/chapters';
 import { ALL_VOCAB } from '../data';
@@ -176,7 +178,8 @@ interface AppContextValue {
   completeUnitLesson: (unitId: string) => void;
   completeUnitDrill: (unitId: string) => void;
   completeUnitBoss: (unitId: string) => void;
-  recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss') => boolean;
+  recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss', grade?: TestGrade) => boolean;
+  recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss') => void;
   unlockUnit: (unitId: string) => void;
   addMistake: (mistake: Omit<MistakeItem, 'wrongCount' | 'clearedCount' | 'updatedAt'>) => void;
   resolveMistake: (mistakeId: string, correct: boolean) => void;
@@ -387,7 +390,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const recordChapterTestPass = (chapterId: string, testKind: 'vocab' | 'tense' | 'boss'): boolean => {
+  const recordChapterTestPass = (
+    chapterId: string,
+    testKind: 'vocab' | 'tense' | 'boss',
+    grade: TestGrade = 'A'
+  ): boolean => {
     const chapterIndex = CHAPTERS.findIndex((c) => c.id === chapterId);
     const chapter = CHAPTERS[chapterIndex];
     const nextChapter = chapterIndex >= 0 ? CHAPTERS[chapterIndex + 1] : undefined;
@@ -400,6 +407,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     mutate((prev) => {
       const existing = prev.chapterTestsPassed?.[chapterId] ?? {};
       const updated = { ...existing, [testKind]: true };
+      const existingGrades = prev.chapterTestGrades?.[chapterId] ?? {};
+      const bestGrade = pickHigherGrade(existingGrades[testKind], grade);
       const unlocked = new Set(prev.unlockedUnitIds);
       unlocked.add(chapterId);
       const completedBoss = new Set(prev.completedBossUnitIds);
@@ -419,6 +428,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...(prev.chapterTestsPassed ?? {}),
           [chapterId]: updated,
         },
+        chapterTestGrades: {
+          ...(prev.chapterTestGrades ?? {}),
+          [chapterId]: {
+            ...existingGrades,
+            [testKind]: bestGrade,
+          },
+        },
         daily: {
           ...prev.daily,
           lessonsCompleted: prev.daily.lessonsCompleted + (firstTimeThisTest ? 1 : 0),
@@ -427,6 +443,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     return allPassed;
+  };
+
+  const recordChapterTestFail = (chapterId: string, testKind: 'vocab' | 'tense' | 'boss') => {
+    mutate((prev) => {
+      const existingGrades = prev.chapterTestGrades?.[chapterId] ?? {};
+      const nextGrade = pickHigherGrade(existingGrades[testKind], 'F');
+      return {
+        ...prev,
+        chapterTestGrades: {
+          ...(prev.chapterTestGrades ?? {}),
+          [chapterId]: {
+            ...existingGrades,
+            [testKind]: nextGrade,
+          },
+        },
+      };
+    });
   };
 
   const unlockUnit = (unitId: string) => {
@@ -544,6 +577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completeUnitDrill,
         completeUnitBoss,
         recordChapterTestPass,
+        recordChapterTestFail,
         unlockUnit,
         addMistake,
         resolveMistake,
