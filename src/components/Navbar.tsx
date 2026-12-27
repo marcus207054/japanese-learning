@@ -37,6 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
     user,
     isFirebaseConfigured,
     syncStatus,
+    syncError,
     authError,
     clearAuthError,
     loginWithGoogle,
@@ -460,9 +461,27 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 <div className="p-3.5 rounded-xl bg-matcha-500/10 border border-matcha-500/30 text-sm">
                   <div className="font-bold">{user.displayName || 'Google 學員'}</div>
                   <div className="text-xs opacity-75">{user.email}</div>
-                  <div className="mt-2 text-xs font-semibold text-matcha-600 dark:text-matcha-500">
-                    Cloud Firestore 狀態：{syncStatus === 'syncing' ? '同步緊...' : syncStatus === 'synced' ? '已跨裝置同步' : '已連線'}
+                  <div
+                    className={`mt-2 text-xs font-semibold ${
+                      syncStatus === 'error'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-matcha-600 dark:text-matcha-500'
+                    }`}
+                  >
+                    Cloud Firestore 狀態：
+                    {syncStatus === 'syncing'
+                      ? '同步緊...'
+                      : syncStatus === 'synced'
+                      ? '已跨裝置同步 ✓'
+                      : syncStatus === 'error'
+                      ? '同步失敗（請檢查規則或重試）'
+                      : '已連線'}
                   </div>
+                  {syncError && (
+                    <div className="mt-1.5 text-[11px] text-rose-600 dark:text-rose-400 break-words">
+                      錯誤詳情：{syncError}
+                    </div>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <button

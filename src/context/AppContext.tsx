@@ -167,6 +167,7 @@ interface AppContextValue {
   user: User | null;
   isFirebaseConfigured: boolean;
   syncStatus: 'local' | 'syncing' | 'synced' | 'error';
+  syncError: string | null;
   authError: string | null;
   clearAuthError: () => void;
   loginWithGoogle: () => Promise<void>;
@@ -197,6 +198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [progress, setProgress] = useState<UserProgress>(() => loadLocalProgress());
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
 
@@ -222,8 +224,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       syncTimerRef.current = window.setTimeout(async () => {
         try {
           await saveCloudProgress(user.uid, progress);
+          setSyncError(null);
           setSyncStatus('synced');
-        } catch {
+        } catch (err) {
+          console.error('Firestore save error:', err);
+          setSyncError(err instanceof Error ? err.message : 'Firestore 寫入失敗');
           setSyncStatus('error');
         }
       }, 900);
@@ -244,8 +249,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           } else {
             await saveCloudProgress(firebaseUser.uid, progress);
           }
+          setSyncError(null);
           setSyncStatus('synced');
-        } catch {
+        } catch (err) {
+          console.error('Firestore initial sync error:', err);
+          setSyncError(err instanceof Error ? err.message : 'Firestore 連線失敗');
           setSyncStatus('error');
         }
       } else {
@@ -621,6 +629,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user,
         isFirebaseConfigured,
         syncStatus,
+        syncError,
         authError,
         clearAuthError: () => setAuthError(null),
         loginWithGoogle,

@@ -78,5 +78,8 @@ export async function loadCloudProgress(uid: string): Promise<UserProgress | nul
 export async function saveCloudProgress(uid: string, progress: UserProgress): Promise<void> {
   if (!db) return;
   const ref = doc(db, 'users', uid);
-  await setDoc(ref, progress);
+  // Firestore rejects any nested `undefined` field (e.g., MistakeItem.formKey / lastUserAnswer).
+  // Strip all undefined keys recursively before writing!
+  const sanitized = JSON.parse(JSON.stringify(progress)) as UserProgress;
+  await setDoc(ref, sanitized);
 }
