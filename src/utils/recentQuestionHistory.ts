@@ -1,0 +1,84 @@
+/**
+ * 跨場次防重複出題記憶庫（LocalStorage）
+ * 記錄每個章節最近考過／練過嘅題目簽章（signature），
+ * 下次再入測驗或練習時自動優先抽「未見過／最耐未見」嘅題目，杜絕死背同一組題！
+ */
+
+const HISTORY_KEY = 'kotoba_dojo_recent_q_history_v1';
+const MAX_PER_BUCKET = 180;
+
+type HistoryMap = Record<string, string[]>;
+
+function loadHistory(): HistoryMap {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as HistoryMap;
+  } catch {
+    return {};
+  }
+}
+
+function saveHistory(map: HistoryMap): void {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors (e.g., SSR / Node self-test / quota)
+  }
+}
+
+export function getRecentSignatures(bucketKey: string): string[] {
+  if (typeof localStorage === 'undefined') return [];
+  const map = loadHistory();
+  return map[bucketKey] ?? [];
+}
+
+export function recordSeenSignatures(bucketKey: string, signatures: string[]): void {
+  if (typeof localStorage === 'undefined' || signatures.length === 0) return;
+  const map = loadHistory();
+  const prev = map[bucketKey] ?? [];
+  // Keep latest order: remove duplicates of incoming then append to end
+  const incomingSet = new Set(signatures);
+  const merged = [...prev.filter((s) => !incomingSet.has(s)), ...signatures];
+  map[bucketKey] = merged.slice(-MAX_PER_BUCKET);
+  saveHistory(map);
+}
+
+/**
+ * 根據最近出現順序排序候選池：
+ * 1. 從未見過嘅排最前（內部隨機打亂）
+ * 2. 最耐之前見過嘅排中間
+ * 3. 剛剛見過嘅排最後
+ */
+export function prioritizeFreshItems<T>(
+  items: T[],
+  getSig: (item: T) => string,
+  recentOrder: string[]
+): T[] {
+  const rankMap = new Map<string, number>();
+  recentOrder.forEach((sig, idx) => rankMap.set(sig, idx));
+
+  const unseen: T[] = [];
+  const seen: Array<{ item: T; rank: number }> = [];
+
+  for (const item of items) {
+    const sig = getSig(item);
+    const rank = rankMap.get(sig);
+    if (rank === undefined) {
+      unseen.push(item);
+    } else {
+      seen.push({ item, rank });
+    }
+  }
+
+  // Shuffle unseen randomly
+  for (let i = unseen.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
+  }
+
+  // Sort seen oldest-first (with tiny jitter so even repeats don't lock into a rigid cycle)
+  seen.sort((a, b) => a.rank - b.rank + (Math.random() - 0.5) * 4);
+
+  return [...unseen, ...seen.map((s) => s.item)];
+}

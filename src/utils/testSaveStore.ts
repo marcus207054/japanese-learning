@@ -55,12 +55,13 @@ export function makeChapterTestSaveKey(
 
 function sanitizeSavedQuestions(questions: DynamicQuestion[]): DynamicQuestion[] {
   return questions.map((q) => {
-    if (q.subPrompt && q.subPrompt.startsWith('文法概念：')) {
-      const label = q.subPrompt.replace(/^文法概念：/, '');
+    if (q.subPrompt && (q.subPrompt.startsWith('文法概念：') || q.subPrompt.startsWith('詞義：'))) {
+      const label = q.subPrompt.replace(/^(文法概念：|詞義：)/, '');
+      const prefix = q.subPrompt.startsWith('詞義：') ? '詞義提示：' : '文法提示：';
       const { subPrompt: _removed, ...rest } = q;
       return {
         ...rest,
-        hintText: q.hintText ?? `文法提示：${label}`,
+        hintText: q.hintText ?? `${prefix}${label}`,
       };
     }
     return q;

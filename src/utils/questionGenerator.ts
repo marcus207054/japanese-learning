@@ -6,6 +6,15 @@ import {
   GrammarDrillItem,
 } from '../data/grammarDrills';
 import {
+  generateProceduralGrammarDrills,
+  ProceduralGrammarResult,
+} from './grammarTemplateEngine';
+import {
+  getRecentSignatures,
+  prioritizeFreshItems,
+  recordSeenSignatures,
+} from './recentQuestionHistory';
+import {
   conjugateWord,
   FORM_META_MAP,
   getApplicableForms,
@@ -209,15 +218,58 @@ function buildVocabQuestionForWord(
   };
 }
 
-function toGrammarDynamicQuestion(item: GrammarDrillItem, seq: number): DynamicQuestion {
+// Concepts where multiple choices are grammatically valid without Cantonese context (e.g. giving vs receiving)
+const CONTEXT_REQUIRED_CONCEPTS = new Set([
+  'c15-ageru-morau-kureru',
+  'c15-te-ageru',
+  'c15-te-morau',
+  'c15-te-kureru',
+  'c16-temiru',
+  'c16-teshimau',
+  'c16-teiku',
+  'c16-tekuru',
+  'c20-youda-mitaida',
+  'c20-kamoshirenai',
+  'c20-hazuda',
+  'c22-kotonisuru-naru',
+  'c24-sonkeigo',
+  'c24-kenjougo',
+]);
+
+function toGrammarDynamicQuestion(
+  item: GrammarDrillItem | ProceduralGrammarResult,
+  seq: number
+): DynamicQuestion {
   const correctText = item.choices[item.answerIndex];
   const shuffledChoices = shuffle(item.choices);
+
+  let cleanPrompt = item.prompt;
+  let extractedMeaning = 'meaningHint' in item ? item.meaningHint : undefined;
+
+  // Move trailing Cantonese meaning/extra note `（...）` into opt-in Tips (`hintText`)
+  // for unambiguous fill-in-the-blank questions so there is zero over-info!
+  if (
+    !extractedMeaning &&
+    !CONTEXT_REQUIRED_CONCEPTS.has(item.conceptId) &&
+    /^(填入|填空|陷阱題！填空)/.test(cleanPrompt)
+  ) {
+    const match = cleanPrompt.match(/^(.*?)（([^（）]+)）\s*$/);
+    if (match && match[1].trim().length >= 6) {
+      cleanPrompt = match[1].trim();
+      extractedMeaning = match[2].trim();
+    }
+  }
+
+  const hintParts: string[] = [];
+  if (extractedMeaning) hintParts.push(`意思提示：${extractedMeaning}`);
+  hintParts.push(`文法提示：${item.conceptLabel}`);
+
   return {
     id: `gram-${item.id}-${seq}`,
     category: 'tense',
     mode: 'choice',
-    prompt: item.prompt,
-    hintText: `文法提示：${item.conceptLabel}`,
+    prompt: cleanPrompt,
+    hintText: hintParts.join(' ｜ '),
     audioText: item.audioText,
     choices: shuffledChoices,
     answerIndex: shuffledChoices.indexOf(correctText),
@@ -265,7 +317,8 @@ function buildConjugationQuestion(options: {
       id: `t-audio-${word.id}-${formKey}-${seq}`,
       category: 'tense',
       mode: 'audio',
-      prompt: `聽呢個動詞活用發音（「${word.kanji}」），請問佢係邊種時態？`,
+      prompt: '聽呢個動詞活用發音，請問佢係邊種時態？',
+      hintText: `原形提示：${word.kanji}（${word.meaning}）`,
       audioText: conj.fullKana,
       choices: formChoices,
       answerIndex: formChoices.indexOf(FORM_META_MAP[formKey].label),
@@ -300,7 +353,7 @@ function buildConjugationQuestion(options: {
     category: 'tense',
     mode,
     prompt: `將「${baseDisplay}」變成【${FORM_META_MAP[formKey].label}】`,
-    subPrompt: `詞義：${word.meaning}`,
+    hintText: `詞義提示：${word.meaning}`,
     audioText: conj.fullKana,
     choices,
     answerIndex: choices.indexOf(conj.fullKana),
@@ -345,46 +398,77 @@ export function generateChapterQuestions(options: {
   } = options;
 
   const pool = getCumulativePool(chapterOrder);
-  const currentVocab = pool.currentChapterVocab;
-  const prevVocab = includePrevious ? pool.previousChaptersVocab : [];
+  const historyBucket = `ch-${chapterOrder}-${focus}-${forGame}`;
+  const recentSigs = getRecentSignatures(historyBucket);
+
+  const currentVocab = prioritizeFreshItems(
+    pool.currentChapterVocab,
+    (w) => `v:${w.id}`,
+    recentSigs
+  );
+  const prevVocab = includePrevious
+    ? prioritizeFreshItems(pool.previousChaptersVocab, (w) => `v:${w.id}`, recentSigs)
+    : [];
   const allAllowedVocab = includePrevious ? pool.allAllowedVocab : currentVocab;
   const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
 
   // Special Mode 1: Vocab Test MUST cover 100% of all words in the current chapter!
   if (allCurrentChapterVocab && focus === 'vocab') {
     const shuffledCurrent = shuffle(currentVocab);
-    return shuffledCurrent.map((word, i) =>
+    const out = shuffledCurrent.map((word, i) =>
       buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
     );
+    return out;
   }
 
   const conjugatableCurrent = currentVocab.filter((w) => isConjugatable(w.pos));
   const conjugatablePrev = prevVocab.filter((w) => isConjugatable(w.pos));
   const conjugatableAll = [...conjugatableCurrent, ...conjugatablePrev];
 
-  // Special Mode 2: Full Concept-Balanced Tense & Grammar Test (each concept >= 6 questions, fully randomized!)
+  // Special Mode 2: Full Concept-Balanced Tense & Grammar Test (each concept >= 6 questions, anti-repeat + procedural!)
   if (allChapterConcepts && focus === 'tense') {
     const QUESTIONS_PER_CONCEPT = 6;
     const deck: DynamicQuestion[] = [];
+    const emittedSigs: string[] = [];
     let seq = 0;
 
-    // (A) All grammar & particle concepts introduced in this chapter (6 questions each)
+    // (A) All grammar & particle concepts: combine static bank + procedural combinatorial sentences, prioritize unseen!
     const chapterGrammarGroups = getChapterGrammarConcepts(chapterOrder);
     for (const group of chapterGrammarGroups) {
-      const picked = shuffle(group.items).slice(0, QUESTIONS_PER_CONCEPT);
+      const procedural = generateProceduralGrammarDrills(
+        chapterOrder,
+        group.conceptId,
+        group.label,
+        QUESTIONS_PER_CONCEPT
+      );
+      const combinedPool: Array<GrammarDrillItem | ProceduralGrammarResult> = [
+        ...procedural,
+        ...group.items,
+      ];
+      const prioritized = prioritizeFreshItems(
+        combinedPool,
+        (it) => `g:${it.prompt}`,
+        recentSigs
+      );
+      const picked = prioritized.slice(0, QUESTIONS_PER_CONCEPT);
       for (const item of picked) {
         deck.push(toGrammarDynamicQuestion(item, seq++));
+        emittedSigs.push(`g:${item.prompt}`);
       }
     }
 
-    // (B) All new conjugation forms introduced in this chapter (6 questions each)
+    // (B) All new conjugation forms introduced in this chapter (6 questions each, prioritizing unseen word+form pairs!)
     const newForms = pool.currentChapterForms.filter((f) => f !== 'dictionary');
     for (const formKey of newForms) {
-      const eligibleCurrent = shuffle(
-        conjugatableCurrent.filter((w) => getApplicableForms(w.pos).includes(formKey))
+      const eligibleCurrent = prioritizeFreshItems(
+        conjugatableCurrent.filter((w) => getApplicableForms(w.pos).includes(formKey)),
+        (w) => `c:${w.id}:${formKey}`,
+        recentSigs
       );
-      const eligiblePrev = shuffle(
-        conjugatablePrev.filter((w) => getApplicableForms(w.pos).includes(formKey))
+      const eligiblePrev = prioritizeFreshItems(
+        conjugatablePrev.filter((w) => getApplicableForms(w.pos).includes(formKey)),
+        (w) => `c:${w.id}:${formKey}`,
+        recentSigs
       );
       const candidates = [...eligibleCurrent, ...eligiblePrev];
       let added = 0;
@@ -400,6 +484,7 @@ export function generateChapterQuestions(options: {
         });
         if (q) {
           deck.push(q);
+          emittedSigs.push(`c:${w.id}:${formKey}`);
           added++;
         }
       }
@@ -408,7 +493,11 @@ export function generateChapterQuestions(options: {
     // (C) Dedicated dynamic adjective conjugation drills for Ch 4 (i-adj) & Ch 5 (na-adj)
     const addAdjectiveConcept = (targetPos: PartOfSpeech) => {
       const adjForms: ConjugationFormKey[] = ['nai', 'ta', 'nakatta'];
-      const adjs = shuffle(allAllowedVocab.filter((w) => w.pos === targetPos));
+      const adjs = prioritizeFreshItems(
+        allAllowedVocab.filter((w) => w.pos === targetPos),
+        (w) => `adj:${w.id}`,
+        recentSigs
+      );
       let added = 0;
       for (let k = 0; added < QUESTIONS_PER_CONCEPT && adjs.length > 0 && k < 30; k++) {
         const w = adjs[k % adjs.length];
@@ -425,6 +514,7 @@ export function generateChapterQuestions(options: {
           q.conceptId = `adj:${targetPos}`;
           q.conceptLabel = targetPos === 'i-adj' ? 'い形容詞動態活用變化' : 'な形容詞動態活用變化';
           deck.push(q);
+          emittedSigs.push(`adj:${w.id}`);
           added++;
         }
       }
@@ -439,7 +529,11 @@ export function generateChapterQuestions(options: {
     // (D) Guarantee at least 24 questions by adding cumulative verb conjugation review if total < 24
     const targetMin = Math.max(24, deck.length);
     if (deck.length < targetMin && allowedForms.length > 0 && conjugatableAll.length > 0) {
-      const shuffledConj = shuffle(conjugatableAll);
+      const shuffledConj = prioritizeFreshItems(
+        conjugatableAll,
+        (w) => `rev:${w.id}`,
+        recentSigs
+      );
       let k = 0;
       while (deck.length < targetMin && k < 60) {
         const w = shuffledConj[k % shuffledConj.length];
@@ -455,24 +549,36 @@ export function generateChapterQuestions(options: {
           allowListening,
           seq: seq++,
         });
-        if (q) deck.push(q);
+        if (q) {
+          deck.push(q);
+          emittedSigs.push(`rev:${w.id}`);
+        }
       }
     }
 
+    recordSeenSignatures(historyBucket, emittedSigs);
     return shuffle(deck);
   }
 
   // Standard Practice / Boss Battle / Skip Test mode:
-  // Mix grammar/particle concept drills AND conjugation drills randomly!
-  const currentGrammarItems = shuffle(
-    getChapterGrammarConcepts(chapterOrder).flatMap((g) => g.items)
+  // Mix procedural + static grammar drills AND unseen-prioritized conjugation/vocab drills!
+  const currentChapterGroups = getChapterGrammarConcepts(chapterOrder);
+  const proceduralCurrent = currentChapterGroups.flatMap((g) =>
+    generateProceduralGrammarDrills(chapterOrder, g.conceptId, g.label, 4)
   );
-  const cumulativeGrammarItems = shuffle(
-    getCumulativeGrammarDrills(chapterOrder).filter((d) => d.chapterOrder < chapterOrder)
+  const currentGrammarItems = prioritizeFreshItems(
+    [...proceduralCurrent, ...currentChapterGroups.flatMap((g) => g.items)],
+    (g) => `g:${g.prompt}`,
+    recentSigs
+  );
+  const cumulativeGrammarItems = prioritizeFreshItems(
+    getCumulativeGrammarDrills(chapterOrder).filter((d) => d.chapterOrder < chapterOrder),
+    (g) => `g:${g.prompt}`,
+    recentSigs
   );
   const usedGrammarIds = new Set<string>(excludeIds);
 
-  const pickGrammarDrill = (): GrammarDrillItem | null => {
+  const pickGrammarDrill = (): GrammarDrillItem | ProceduralGrammarResult | null => {
     const freshCurrent = currentGrammarItems.filter((g) => !usedGrammarIds.has(g.id));
     const freshPrev = cumulativeGrammarItems.filter((g) => !usedGrammarIds.has(g.id));
     const useCurrent =
@@ -485,13 +591,16 @@ export function generateChapterQuestions(options: {
       ? currentGrammarItems
       : cumulativeGrammarItems;
     if (source.length === 0) return null;
-    const item = source[Math.floor(Math.random() * source.length)];
+    // Pick from top fresh slice (not purely uniform) so anti-repeat ordering is respected
+    const topSlice = Math.min(source.length, 5);
+    const item = source[Math.floor(Math.random() * topSlice)];
     usedGrammarIds.add(item.id);
     return item;
   };
 
   const seen = new Set<string>(excludeIds);
   const questions: DynamicQuestion[] = [];
+  const emittedSigs: string[] = [];
   const hasGrammarForGame =
     forGame === 'rpg' && (currentGrammarItems.length > 0 || cumulativeGrammarItems.length > 0);
 
@@ -507,7 +616,6 @@ export function generateChapterQuestions(options: {
         : canDoTenseOrGrammar && Math.random() < 0.5;
 
     if (wantTenseOrGrammar) {
-      // Decide between grammar/particle concept drill vs conjugation drill
       const preferGrammar =
         hasGrammarForGame &&
         (!canConj ||
@@ -519,6 +627,7 @@ export function generateChapterQuestions(options: {
         const gItem = pickGrammarDrill();
         if (gItem) {
           questions.push(toGrammarDynamicQuestion(gItem, i));
+          emittedSigs.push(`g:${gItem.prompt}`);
           continue;
         }
       }
@@ -543,7 +652,10 @@ export function generateChapterQuestions(options: {
         allowListening,
         seq: i,
       });
-      if (q) questions.push(q);
+      if (q) {
+        questions.push(q);
+        emittedSigs.push(`c:${word.id}:${formKey}`);
+      }
     } else {
       const word = pickWeightedWord(currentVocab, prevVocab, seen);
       if (!word) continue;
@@ -551,9 +663,11 @@ export function generateChapterQuestions(options: {
       questions.push(
         buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
       );
+      emittedSigs.push(`v:${word.id}`);
     }
   }
 
+  recordSeenSignatures(historyBucket, emittedSigs);
   return shuffle(questions);
 }
 
