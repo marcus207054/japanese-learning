@@ -23,8 +23,8 @@ export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({
     const isIAdjGroup = grp.groupName.includes('い形容詞');
     const isNaAdjGroup = grp.groupName.includes('な形容詞');
     if (isIAdjGroup && isNaAdjGroup) {
-      // Combined adjective box: only show from Ch 4+ (and still note na-adj is Ch 5)
-      return chapterOrder >= 4;
+      // Combined い/な adjective box: only show once BOTH い-adj (Ch 4) and な-adj (Ch 5) have been taught!
+      return chapterOrder >= 5;
     }
     if (isIAdjGroup && chapterOrder < 4) return false;
     if (isNaAdjGroup && chapterOrder < 5) return false;
