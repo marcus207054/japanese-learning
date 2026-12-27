@@ -5,11 +5,15 @@
  */
 
 const HISTORY_KEY = 'kotoba_dojo_recent_q_history_v1';
-const FORMAT_HISTORY_KEY = 'kotoba_dojo_last_format_v1';
+const FORMAT_HISTORY_KEY = 'kotoba_dojo_last_format_v2';
 const MAX_PER_BUCKET = 180;
 
 type HistoryMap = Record<string, string[]>;
-type FormatMap = Record<string, string>;
+export interface FormatStreakRecord {
+  format: string;
+  streak: number;
+}
+type FormatMap = Record<string, FormatStreakRecord>;
 
 function loadFormatMap(): FormatMap {
   try {
@@ -26,7 +30,6 @@ function saveFormatMap(map: FormatMap): void {
   try {
     if (typeof localStorage === 'undefined') return;
     const keys = Object.keys(map);
-    // Cap stored keys cleanly
     const trimmed =
       keys.length > 2000
         ? Object.fromEntries(keys.slice(-1500).map((k) => [k, map[k]]))
@@ -46,8 +49,13 @@ export function recordLastFormats(updates: Record<string, string>): void {
   const entries = Object.entries(updates);
   if (entries.length === 0) return;
   const prev = loadFormatMap();
-  for (const [k, v] of entries) {
-    prev[k] = v;
+  for (const [k, fmt] of entries) {
+    const old = prev[k];
+    if (old && old.format === fmt) {
+      prev[k] = { format: fmt, streak: old.streak + 1 };
+    } else {
+      prev[k] = { format: fmt, streak: 1 };
+    }
   }
   saveFormatMap(prev);
 }

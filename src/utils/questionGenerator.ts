@@ -10,6 +10,7 @@ import {
   ProceduralGrammarResult,
 } from './grammarTemplateEngine';
 import {
+  FormatStreakRecord,
   getLastFormats,
   getRecentSignatures,
   prioritizeFreshItems,
@@ -98,7 +99,7 @@ function buildVocabQuestionForWord(
   forGame: GeneratorGameMode,
   allowListening: boolean,
   variantIndex: number,
-  lastFormat?: string,
+  lastFormat?: FormatStreakRecord,
   formatOut?: Record<string, string>
 ): DynamicQuestion {
   const distractors = shuffle(
@@ -151,14 +152,17 @@ function buildVocabQuestionForWord(
     };
   }
 
-  // RPG / TEST mode: Truly rotate formats per word (never lock a word to always typing or always MC!)
+  // RPG / TEST mode: Pure random across valid formats; only exclude a format if it appeared >= 4 times in a row!
   const availableFormats: VocabFormatKind[] = ['meaning', 'typing'];
   if (hasDistinctKanji) availableFormats.push('kanji');
   if (allowListening) availableFormats.push('audio');
 
-  const rotatedFormats = availableFormats.filter((f) => f !== lastFormat);
-  const pickPool = rotatedFormats.length > 0 ? rotatedFormats : availableFormats;
-  const chosenFormat = pickPool[Math.floor(Math.random() * pickPool.length)];
+  const blockedFormat = lastFormat && lastFormat.streak >= 4 ? lastFormat.format : null;
+  const pickPool = blockedFormat
+    ? availableFormats.filter((f) => f !== blockedFormat)
+    : availableFormats;
+  const finalPool = pickPool.length > 0 ? pickPool : availableFormats;
+  const chosenFormat = finalPool[Math.floor(Math.random() * finalPool.length)];
   if (formatOut) formatOut[`v:${word.id}`] = chosenFormat;
 
   if (chosenFormat === 'kanji' && hasDistinctKanji) {
@@ -306,7 +310,7 @@ function buildConjugationQuestion(options: {
   forGame: GeneratorGameMode;
   allowListening: boolean;
   seq: number;
-  lastFormat?: string;
+  lastFormat?: FormatStreakRecord;
   formatOut?: Record<string, string>;
 }): DynamicQuestion | null {
   const { word, formKey, allowedForms, forGame, allowListening, seq, lastFormat, formatOut } = options;
@@ -351,14 +355,15 @@ function buildConjugationQuestion(options: {
     };
   }
 
+  const blockedConj = lastFormat && lastFormat.streak >= 4 ? lastFormat.format : null;
   const mode: DynamicQuestion['mode'] =
     forGame === 'tile'
       ? 'tile'
       : forGame === 'typing'
       ? 'typing'
-      : lastFormat === 'typing'
+      : blockedConj === 'typing'
       ? 'choice'
-      : lastFormat === 'choice'
+      : blockedConj === 'choice'
       ? 'typing'
       : Math.random() < 0.5
       ? 'typing'
