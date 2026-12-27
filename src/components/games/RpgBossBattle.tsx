@@ -52,6 +52,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
     if (resumeSnapshot && resumeSnapshot.questions.length > 0) return resumeSnapshot.questions;
     if (customQuestions && customQuestions.length > 0) return customQuestions;
     const isFullVocab = focus === 'vocab';
+    const isFullTenseConcepts = focus === 'tense';
     return generateChapterQuestions({
       chapterOrder: chapter.order,
       focus,
@@ -59,6 +60,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
       forGame: 'rpg',
       includePrevious: !isFullVocab,
       allCurrentChapterVocab: isFullVocab,
+      allChapterConcepts: isFullTenseConcepts,
       allowListening,
     });
   });
@@ -177,12 +179,21 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
     } else {
       setCombo(0);
       setSpecialGauge(0);
+      const isGrammarDrill = Boolean(q.conceptId && !q.formKey);
+      const choiceAns =
+        q.choices && q.answerIndex !== undefined ? q.choices[q.answerIndex] : undefined;
+      const isPureJapaneseChoice = Boolean(
+        choiceAns && /^[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAFー]+$/.test(choiceAns)
+      );
       addMistake({
-        id: `rpg-${q.vocabId}-${q.formKey ?? 'v'}`,
-        kind: q.category === 'tense' ? 'conjugation' : 'vocab',
-        prompt: q.prompt,
-        expected: q.expectedKana,
-        expectedKanji: q.expectedKanji,
+        id: `rpg-${q.vocabId}-${q.formKey ?? (isGrammarDrill ? 'g' : 'v')}`,
+        kind: isGrammarDrill ? 'grammar' : q.category === 'tense' ? 'conjugation' : 'vocab',
+        prompt:
+          isGrammarDrill && !isPureJapaneseChoice
+            ? `請輸入此文法例句嘅平假名（${q.conceptLabel ?? '文法'}）：${q.expectedKanji || ''}`
+            : q.prompt,
+        expected: isGrammarDrill && isPureJapaneseChoice && choiceAns ? choiceAns : q.expectedKana,
+        expectedKanji: isGrammarDrill && isPureJapaneseChoice ? choiceAns : q.expectedKanji,
         lastUserAnswer: userAns,
         reason: q.explanation,
         vocabId: q.vocabId,

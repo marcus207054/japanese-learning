@@ -22,6 +22,7 @@ import {
   getCumulativePool,
   getVocabForChapterOnly,
 } from '../data/chapters';
+import { getChapterTenseTestPlan } from '../data/grammarDrills';
 import { FORM_META_MAP, posBadgeLabel } from '../utils/conjugationEngine';
 import { DynamicQuestion, PracticeFocus } from '../utils/questionGenerator';
 import { generateGeminiChapterQuestions, isGeminiConfigured } from '../services/gemini';
@@ -164,6 +165,11 @@ export const LearningPath: React.FC = () => {
 
   const cumulativePool = useMemo(
     () => (selectedChapter ? getCumulativePool(selectedChapter.order) : null),
+    [selectedChapter]
+  );
+
+  const tenseTestPlan = useMemo(
+    () => (selectedChapter ? getChapterTenseTestPlan(selectedChapter.order) : null),
     [selectedChapter]
   );
 
@@ -655,7 +661,7 @@ export const LearningPath: React.FC = () => {
               <span>範圍：</span>
               {([
                 { id: 'vocab', label: '只練詞彙' },
-                { id: 'tense', label: '只練已學時態' },
+                { id: 'tense', label: '只練時態與文法' },
                 { id: 'mixed', label: '🔀 隨機混合' },
               ] as const).map((f) => (
                 <button
@@ -777,9 +783,14 @@ export const LearningPath: React.FC = () => {
                     <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
                     {passed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
                   </div>
-                  <h3 className="text-lg font-display font-bold">⚡ 時態活用專項測驗（24 回合）</h3>
+                  <h3 className="text-lg font-display font-bold">
+                    ⚡ 時態與文法專項測驗（{tenseTestPlan?.totalQuestions ?? 24} 回合）
+                  </h3>
                   <p className="text-xs opacity-80">
-                    嚴格只考第 1–{selectedChapter.order} 課已解鎖時態，24 回合隨機配對所有已學動詞／形容詞！
+                    100% 覆蓋本課全部 <strong>{tenseTestPlan?.conceptLabels.length ?? 4} 個概念</strong>（每個概念最少 6 題，全部隨機打亂）：
+                    {tenseTestPlan && tenseTestPlan.conceptLabels.length > 0
+                      ? ` ${tenseTestPlan.conceptLabels.join('、')}`
+                      : ' 隨機配對已學時態與文法！'}
                   </p>
                 </div>
                 <button

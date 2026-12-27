@@ -1,5 +1,10 @@
-import { ConjugationFormKey, VocabItem } from '../types';
+import { ConjugationFormKey, PartOfSpeech, VocabItem } from '../types';
 import { getCumulativePool } from '../data/chapters';
+import {
+  getChapterGrammarConcepts,
+  getCumulativeGrammarDrills,
+  GrammarDrillItem,
+} from '../data/grammarDrills';
 import {
   conjugateWord,
   FORM_META_MAP,
@@ -26,6 +31,8 @@ export interface DynamicQuestion {
   explanation: string;
   vocabId: string;
   formKey?: ConjugationFormKey;
+  conceptId?: string;
+  conceptLabel?: string;
 }
 
 export interface SpeedMatchPair {
@@ -202,8 +209,117 @@ function buildVocabQuestionForWord(
   };
 }
 
+function toGrammarDynamicQuestion(item: GrammarDrillItem, seq: number): DynamicQuestion {
+  const correctText = item.choices[item.answerIndex];
+  const shuffledChoices = shuffle(item.choices);
+  return {
+    id: `gram-${item.id}-${seq}`,
+    category: 'tense',
+    mode: 'choice',
+    prompt: item.prompt,
+    subPrompt: `文法概念：${item.conceptLabel}`,
+    audioText: item.audioText,
+    choices: shuffledChoices,
+    answerIndex: shuffledChoices.indexOf(correctText),
+    expectedKana: item.expectedKana,
+    expectedKanji: item.expectedKanji,
+    explanation: item.explanation,
+    vocabId: item.id,
+    conceptId: item.conceptId,
+    conceptLabel: item.conceptLabel,
+  };
+}
+
+function buildConjugationQuestion(options: {
+  word: VocabItem;
+  formKey: ConjugationFormKey;
+  allowedForms: ConjugationFormKey[];
+  forGame: GeneratorGameMode;
+  allowListening: boolean;
+  seq: number;
+}): DynamicQuestion | null {
+  const { word, formKey, allowedForms, forGame, allowListening, seq } = options;
+  const conj = conjugateWord(word, formKey);
+  if (!conj) return null;
+
+  const otherForms = shuffle(
+    getApplicableForms(word.pos)
+      .filter((f) => f !== formKey)
+      .map((f) => conjugateWord(word, f)?.fullKana)
+      .filter((v): v is string => Boolean(v) && v !== conj.fullKana)
+  ).slice(0, 3);
+
+  const choices = shuffle([conj.fullKana, ...otherForms]);
+  const tiles = [conj.stemKana, ...conj.endingKana.split('')].filter(Boolean);
+
+  if (forGame === 'audio' && allowListening) {
+    const formChoices = shuffle([
+      FORM_META_MAP[formKey].label,
+      ...shuffle(
+        allowedForms
+          .filter((f) => f !== formKey)
+          .map((f) => FORM_META_MAP[f].label)
+      ).slice(0, 3),
+    ]);
+    return {
+      id: `t-audio-${word.id}-${formKey}-${seq}`,
+      category: 'tense',
+      mode: 'audio',
+      prompt: `聽呢個動詞活用發音（「${word.kanji}」），請問佢係邊種時態？`,
+      audioText: conj.fullKana,
+      choices: formChoices,
+      answerIndex: formChoices.indexOf(FORM_META_MAP[formKey].label),
+      expectedKana: conj.fullKana,
+      expectedKanji: conj.fullKanji,
+      explanation: `讀音係「${conj.fullKana}（${conj.fullKanji}）」＝ ${FORM_META_MAP[formKey].label}。${conj.explanation}`,
+      vocabId: word.id,
+      formKey,
+      conceptId: `form:${formKey}`,
+      conceptLabel: FORM_META_MAP[formKey].label,
+    };
+  }
+
+  const mode: DynamicQuestion['mode'] =
+    forGame === 'tile'
+      ? 'tile'
+      : forGame === 'typing'
+      ? 'typing'
+      : seq % 2 === 0
+      ? 'typing'
+      : 'choice';
+
+  const baseDisplay =
+    word.kanji === word.hiragana
+      ? word.hiragana
+      : Math.random() < 0.5
+      ? word.hiragana
+      : word.kanji;
+
+  return {
+    id: `t-${word.id}-${formKey}-${seq}`,
+    category: 'tense',
+    mode,
+    prompt: `將「${baseDisplay}」變成【${FORM_META_MAP[formKey].label}】`,
+    subPrompt: `詞義：${word.meaning}`,
+    audioText: conj.fullKana,
+    choices,
+    answerIndex: choices.indexOf(conj.fullKana),
+    expectedKana: conj.fullKana,
+    expectedKanji: conj.fullKanji,
+    tilePieces: tiles,
+    explanation: `${conj.fullKanji}（${conj.fullKana}）— ${conj.explanation}`,
+    vocabId: word.id,
+    formKey,
+    conceptId: `form:${formKey}`,
+    conceptLabel: FORM_META_MAP[formKey].label,
+  };
+}
+
 /**
- * 100% 無劇透、支援「全課所有詞彙覆蓋 (`allCurrentChapterVocab`)」同「靜音自動換文字題 (`allowListening: false`)」
+ * 100% 無劇透、支援：
+ * - `allCurrentChapterVocab`: 詞彙試覆蓋全課 100% 詞彙
+ * - `allChapterConcepts`: 時態／文法試覆蓋本課全部概念（每個概念最少 6 題，隨機打亂！）
+ * - `allowListening: false`: 靜音模式自動換成文字題
  */
 export function generateChapterQuestions(options: {
   chapterOrder: number;
@@ -212,6 +328,7 @@ export function generateChapterQuestions(options: {
   forGame?: GeneratorGameMode;
   includePrevious?: boolean;
   allCurrentChapterVocab?: boolean;
+  allChapterConcepts?: boolean;
   allowListening?: boolean;
   excludeIds?: Set<string>;
 }): DynamicQuestion[] {
@@ -222,6 +339,7 @@ export function generateChapterQuestions(options: {
     forGame = 'rpg',
     includePrevious = true,
     allCurrentChapterVocab = false,
+    allChapterConcepts = false,
     allowListening = true,
     excludeIds = new Set<string>(),
   } = options;
@@ -232,7 +350,7 @@ export function generateChapterQuestions(options: {
   const allAllowedVocab = includePrevious ? pool.allAllowedVocab : currentVocab;
   const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
 
-  // Special Mode: Vocab Test MUST cover 100% of all words in the current chapter!
+  // Special Mode 1: Vocab Test MUST cover 100% of all words in the current chapter!
   if (allCurrentChapterVocab && focus === 'vocab') {
     const shuffledCurrent = shuffle(currentVocab);
     return shuffledCurrent.map((word, i) =>
@@ -242,17 +360,169 @@ export function generateChapterQuestions(options: {
 
   const conjugatableCurrent = currentVocab.filter((w) => isConjugatable(w.pos));
   const conjugatablePrev = prevVocab.filter((w) => isConjugatable(w.pos));
+  const conjugatableAll = [...conjugatableCurrent, ...conjugatablePrev];
+
+  // Special Mode 2: Full Concept-Balanced Tense & Grammar Test (each concept >= 6 questions, fully randomized!)
+  if (allChapterConcepts && focus === 'tense') {
+    const QUESTIONS_PER_CONCEPT = 6;
+    const deck: DynamicQuestion[] = [];
+    let seq = 0;
+
+    // (A) All grammar & particle concepts introduced in this chapter (6 questions each)
+    const chapterGrammarGroups = getChapterGrammarConcepts(chapterOrder);
+    for (const group of chapterGrammarGroups) {
+      const picked = shuffle(group.items).slice(0, QUESTIONS_PER_CONCEPT);
+      for (const item of picked) {
+        deck.push(toGrammarDynamicQuestion(item, seq++));
+      }
+    }
+
+    // (B) All new conjugation forms introduced in this chapter (6 questions each)
+    const newForms = pool.currentChapterForms.filter((f) => f !== 'dictionary');
+    for (const formKey of newForms) {
+      const eligibleCurrent = shuffle(
+        conjugatableCurrent.filter((w) => getApplicableForms(w.pos).includes(formKey))
+      );
+      const eligiblePrev = shuffle(
+        conjugatablePrev.filter((w) => getApplicableForms(w.pos).includes(formKey))
+      );
+      const candidates = [...eligibleCurrent, ...eligiblePrev];
+      let added = 0;
+      for (let k = 0; added < QUESTIONS_PER_CONCEPT && candidates.length > 0 && k < 30; k++) {
+        const w = candidates[k % candidates.length];
+        const q = buildConjugationQuestion({
+          word: w,
+          formKey,
+          allowedForms,
+          forGame,
+          allowListening,
+          seq: seq++,
+        });
+        if (q) {
+          deck.push(q);
+          added++;
+        }
+      }
+    }
+
+    // (C) Dedicated dynamic adjective conjugation drills for Ch 4 (i-adj) & Ch 5 (na-adj)
+    const addAdjectiveConcept = (targetPos: PartOfSpeech) => {
+      const adjForms: ConjugationFormKey[] = ['nai', 'ta', 'nakatta'];
+      const adjs = shuffle(allAllowedVocab.filter((w) => w.pos === targetPos));
+      let added = 0;
+      for (let k = 0; added < QUESTIONS_PER_CONCEPT && adjs.length > 0 && k < 30; k++) {
+        const w = adjs[k % adjs.length];
+        const f = adjForms[added % adjForms.length];
+        const q = buildConjugationQuestion({
+          word: w,
+          formKey: f,
+          allowedForms: adjForms,
+          forGame,
+          allowListening,
+          seq: seq++,
+        });
+        if (q) {
+          q.conceptId = `adj:${targetPos}`;
+          q.conceptLabel = targetPos === 'i-adj' ? 'い形容詞動態活用變化' : 'な形容詞動態活用變化';
+          deck.push(q);
+          added++;
+        }
+      }
+    };
+
+    if (chapterOrder === 4) {
+      addAdjectiveConcept('i-adj');
+    } else if (chapterOrder === 5) {
+      addAdjectiveConcept('na-adj');
+    }
+
+    // (D) Guarantee at least 24 questions by adding cumulative verb conjugation review if total < 24
+    const targetMin = Math.max(24, deck.length);
+    if (deck.length < targetMin && allowedForms.length > 0 && conjugatableAll.length > 0) {
+      const shuffledConj = shuffle(conjugatableAll);
+      let k = 0;
+      while (deck.length < targetMin && k < 60) {
+        const w = shuffledConj[k % shuffledConj.length];
+        k++;
+        const applicable = getApplicableForms(w.pos).filter((f) => allowedForms.includes(f));
+        if (applicable.length === 0) continue;
+        const formKey = applicable[Math.floor(Math.random() * applicable.length)];
+        const q = buildConjugationQuestion({
+          word: w,
+          formKey,
+          allowedForms,
+          forGame,
+          allowListening,
+          seq: seq++,
+        });
+        if (q) deck.push(q);
+      }
+    }
+
+    return shuffle(deck);
+  }
+
+  // Standard Practice / Boss Battle / Skip Test mode:
+  // Mix grammar/particle concept drills AND conjugation drills randomly!
+  const currentGrammarItems = shuffle(
+    getChapterGrammarConcepts(chapterOrder).flatMap((g) => g.items)
+  );
+  const cumulativeGrammarItems = shuffle(
+    getCumulativeGrammarDrills(chapterOrder).filter((d) => d.chapterOrder < chapterOrder)
+  );
+  const usedGrammarIds = new Set<string>(excludeIds);
+
+  const pickGrammarDrill = (): GrammarDrillItem | null => {
+    const freshCurrent = currentGrammarItems.filter((g) => !usedGrammarIds.has(g.id));
+    const freshPrev = cumulativeGrammarItems.filter((g) => !usedGrammarIds.has(g.id));
+    const useCurrent =
+      freshCurrent.length > 0 && (freshPrev.length === 0 || Math.random() < 0.72);
+    const source = useCurrent
+      ? freshCurrent
+      : freshPrev.length > 0
+      ? freshPrev
+      : currentGrammarItems.length > 0
+      ? currentGrammarItems
+      : cumulativeGrammarItems;
+    if (source.length === 0) return null;
+    const item = source[Math.floor(Math.random() * source.length)];
+    usedGrammarIds.add(item.id);
+    return item;
+  };
 
   const seen = new Set<string>(excludeIds);
   const questions: DynamicQuestion[] = [];
+  const hasGrammarForGame =
+    forGame === 'rpg' && (currentGrammarItems.length > 0 || cumulativeGrammarItems.length > 0);
 
   for (let i = 0; i < count; i++) {
-    const canDoTense =
+    const canConj =
       allowedForms.length > 0 && (conjugatableCurrent.length > 0 || conjugatablePrev.length > 0);
-    const wantTense =
-      focus === 'tense' ? canDoTense : focus === 'vocab' ? false : canDoTense && Math.random() < 0.48;
+    const canDoTenseOrGrammar = canConj || hasGrammarForGame;
+    const wantTenseOrGrammar =
+      focus === 'tense'
+        ? canDoTenseOrGrammar
+        : focus === 'vocab'
+        ? false
+        : canDoTenseOrGrammar && Math.random() < 0.5;
 
-    if (wantTense) {
+    if (wantTenseOrGrammar) {
+      // Decide between grammar/particle concept drill vs conjugation drill
+      const preferGrammar =
+        hasGrammarForGame &&
+        (!canConj ||
+          (currentGrammarItems.length > 0 && pool.currentChapterForms.length === 0
+            ? Math.random() < 0.7
+            : Math.random() < 0.5));
+
+      if (preferGrammar) {
+        const gItem = pickGrammarDrill();
+        if (gItem) {
+          questions.push(toGrammarDynamicQuestion(gItem, i));
+          continue;
+        }
+      }
+
       const word = pickWeightedWord(conjugatableCurrent, conjugatablePrev, seen);
       if (!word) continue;
 
@@ -263,78 +533,17 @@ export function generateChapterQuestions(options: {
       const formPool =
         currentApplicable.length > 0 && Math.random() < 0.55 ? currentApplicable : applicable;
       const formKey = formPool[Math.floor(Math.random() * formPool.length)];
-      const conj = conjugateWord(word, formKey);
-      if (!conj) continue;
-
       seen.add(word.id);
 
-      const otherForms = shuffle(
-        getApplicableForms(word.pos)
-          .filter((f) => f !== formKey)
-          .map((f) => conjugateWord(word, f)?.fullKana)
-          .filter((v): v is string => Boolean(v) && v !== conj.fullKana)
-      ).slice(0, 3);
-
-      const choices = shuffle([conj.fullKana, ...otherForms]);
-      const tiles = [conj.stemKana, ...conj.endingKana.split('')].filter(Boolean);
-
-      if (forGame === 'audio' && allowListening) {
-        const formChoices = shuffle([
-          FORM_META_MAP[formKey].label,
-          ...shuffle(
-            allowedForms
-              .filter((f) => f !== formKey)
-              .map((f) => FORM_META_MAP[f].label)
-          ).slice(0, 3),
-        ]);
-        questions.push({
-          id: `t-audio-${word.id}-${formKey}-${i}`,
-          category: 'tense',
-          mode: 'audio',
-          prompt: `聽呢個動詞活用發音（「${word.kanji}」），請問佢係邊種時態？`,
-          audioText: conj.fullKana,
-          choices: formChoices,
-          answerIndex: formChoices.indexOf(FORM_META_MAP[formKey].label),
-          expectedKana: conj.fullKana,
-          expectedKanji: conj.fullKanji,
-          explanation: `讀音係「${conj.fullKana}（${conj.fullKanji}）」＝ ${FORM_META_MAP[formKey].label}。${conj.explanation}`,
-          vocabId: word.id,
-          formKey,
-        });
-      } else {
-        const mode: DynamicQuestion['mode'] =
-          forGame === 'tile'
-            ? 'tile'
-            : forGame === 'typing'
-            ? 'typing'
-            : i % 2 === 0
-            ? 'typing'
-            : 'choice';
-
-        const baseDisplay =
-          word.kanji === word.hiragana
-            ? word.hiragana
-            : Math.random() < 0.5
-            ? word.hiragana
-            : word.kanji;
-
-        questions.push({
-          id: `t-${word.id}-${formKey}-${i}`,
-          category: 'tense',
-          mode,
-          prompt: `將「${baseDisplay}」變成【${FORM_META_MAP[formKey].label}】`,
-          subPrompt: `詞義：${word.meaning}`,
-          audioText: conj.fullKana,
-          choices,
-          answerIndex: choices.indexOf(conj.fullKana),
-          expectedKana: conj.fullKana,
-          expectedKanji: conj.fullKanji,
-          tilePieces: tiles,
-          explanation: `${conj.fullKanji}（${conj.fullKana}）— ${conj.explanation}`,
-          vocabId: word.id,
-          formKey,
-        });
-      }
+      const q = buildConjugationQuestion({
+        word,
+        formKey,
+        allowedForms,
+        forGame,
+        allowListening,
+        seq: i,
+      });
+      if (q) questions.push(q);
     } else {
       const word = pickWeightedWord(currentVocab, prevVocab, seen);
       if (!word) continue;

@@ -34,13 +34,22 @@ export const CHAPTERS: ChapterDefinition[] = [
     newForms: ['dictionary', 'masu', 'masen'],
     grammarPoints: [
       {
-        id: 'c1-g1', title: 'A は B です（身份與自我介紹）', pattern: '名詞 A + は + 名詞 B + です / じゃないです', level: 'N5',
-        explanation: '「は」做主題助詞時讀做 "wa"。句尾加「か」即刻變疑問句，唔使改語序。',
+        id: 'c1-g1', title: 'A は B です / ではありません / か（身份、否定與疑問）', pattern: '名詞 A + は + 名詞 B + です / ではありません / ですか', level: 'N5',
+        explanation: '「は」做主題助詞時讀做 "wa"。名詞否定用「ではありません／じゃありません」，句尾加「か」即刻變疑問句，唔使改語序。',
         examples: [
           { kanji: '私は学生です。', hiragana: 'わたしはがくせいです。', cantonese: '我係學生。' },
+          { kanji: '田中さんは先生ではありません。', hiragana: 'たなかさんはせんせいではありません。', cantonese: '田中先生唔係老師。' },
+        ],
+        pitfall: '助詞「は」要讀 wa，唔係 ha！名詞否定唔可以用「ません」。',
+      },
+      {
+        id: 'c1-g1b', title: '基礎助詞「の（所屬／修飾）」與「を（動作對象）」', pattern: '名詞 A + の + 名詞 B ｜ 賓語 + を + 動詞', level: 'N5',
+        explanation: '「の」連接兩個名詞表示「…嘅…」（私の本＝我嘅書、日本語の先生＝日文老師）；「を」標示動作嘅直接對象（ご飯を食べます＝食飯）。',
+        examples: [
+          { kanji: 'これは私の本です。', hiragana: 'これはわたしのほんです。', cantonese: '呢本係我嘅書。' },
           { kanji: '毎日日本語を勉強します。', hiragana: 'まいにちにほんごをべんきょうします。', cantonese: '我每日都溫習日文。' },
         ],
-        pitfall: '助詞「は」要讀 wa，唔係 ha！',
+        pitfall: '「の」只連兩個名詞；動詞前面嘅受詞要用「を」！',
       },
       {
         id: 'c1-g2', title: '禮貌現在式：ます / ません', pattern: '五段：u→i+ます ｜ 一段：去る+ます ｜ 否定：ません', level: 'N5',

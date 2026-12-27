@@ -1,6 +1,7 @@
 import { conjugateWord } from './conjugationEngine';
 import { romajiToHiragana, normalizeJapaneseAnswer } from './romajiToKana';
 import { CHAPTERS, getVocabForChapterOnly, CHAPTER_VOCAB } from '../data/chapters';
+import { getChapterGrammarConcepts, getChapterTenseTestPlan } from '../data/grammarDrills';
 import { generateChapterQuestions } from './questionGenerator';
 import { ConjugationFormKey, PartOfSpeech } from '../types';
 
@@ -79,5 +80,50 @@ for (const mode of ['tile', 'typing'] as const) {
   }
 }
 
+// 4. Full Concept-Coverage Verification across ALL 21 Grammar/Tense Chapters!
+let totalConceptsVerified = 0;
+for (const ch of CHAPTERS) {
+  if (ch.isVocabOnly) continue;
+  const plan = getChapterTenseTestPlan(ch.order);
+  const deck = generateChapterQuestions({
+    chapterOrder: ch.order,
+    focus: 'tense',
+    count: plan.totalQuestions,
+    forGame: 'rpg',
+    allChapterConcepts: true,
+  });
+
+  if (deck.length < 24) {
+    throw new Error(`Ch ${ch.order} tense test too short: ${deck.length} < 24`);
+  }
+
+  const byConcept = new Map<string, number>();
+  for (const q of deck) {
+    if (q.choices && (q.answerIndex === undefined || q.answerIndex < 0 || q.answerIndex >= q.choices.length)) {
+      throw new Error(`Ch ${ch.order} invalid answerIndex on ${q.id}`);
+    }
+    if (q.conceptId) {
+      byConcept.set(q.conceptId, (byConcept.get(q.conceptId) ?? 0) + 1);
+    }
+  }
+
+  for (const g of getChapterGrammarConcepts(ch.order)) {
+    const cnt = byConcept.get(g.conceptId) ?? 0;
+    if (cnt < 6) {
+      throw new Error(`Ch ${ch.order} grammar concept "${g.conceptId}" only has ${cnt} Qs (need >= 6)`);
+    }
+    totalConceptsVerified++;
+  }
+
+  for (const f of ch.newForms.filter((x) => x !== 'dictionary')) {
+    const cnt = byConcept.get(`form:${f}`) ?? 0;
+    if (cnt < 6) {
+      throw new Error(`Ch ${ch.order} conjugation concept "form:${f}" only has ${cnt} Qs (need >= 6)`);
+    }
+    totalConceptsVerified++;
+  }
+}
+
 console.log(`✅ All ${tests.length + 6} engine tests passed!`);
 console.log(`✅ All 24 chapters balanced (${CHAPTER_VOCAB.length} unique words) & 200 tile/typing prompts verified leak-free!`);
+console.log(`✅ All 21 grammar/tense chapters verified: ${totalConceptsVerified} core concepts each have >= 6 randomized questions!`);
