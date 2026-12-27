@@ -128,7 +128,7 @@ export const VocabExplorer: React.FC = () => {
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-washi-200 dark:border-ink-700">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
             <input
               value={search}

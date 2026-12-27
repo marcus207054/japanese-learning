@@ -118,9 +118,9 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
           </button>
         </div>
       ) : (
-        <div className="flex-1 grid grid-cols-2 gap-4 md:gap-6 items-stretch">
+        <div className="flex-1 grid grid-cols-2 gap-2.5 sm:gap-4 md:gap-6 items-stretch">
           {/* Left Column — Strict Equal Row Heights */}
-          <div className="grid grid-rows-5 gap-3">
+          <div className="grid grid-rows-5 gap-2.5 sm:gap-3">
             {pairs.map((p) => {
               const done = matchedIds.has(p.id);
               const selected = selectedLeft === p.id;
@@ -129,7 +129,7 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
                   key={`L-${p.id}`}
                   disabled={done}
                   onClick={() => setSelectedLeft(p.id)}
-                  className={`h-[92px] md:h-[100px] px-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                  className={`h-[82px] sm:h-[92px] md:h-[100px] px-2 sm:px-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all min-w-0 ${
                     done
                       ? 'opacity-30 border-matcha-500 bg-matcha-500/10 line-through'
                       : selected
@@ -137,11 +137,11 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
                       : 'border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-900 hover:border-indigojp-500'
                   }`}
                 >
-                  <div className="font-jp font-bold text-base md:text-xl leading-tight line-clamp-1">
+                  <div className="font-jp font-bold text-sm sm:text-base md:text-xl leading-tight line-clamp-2 break-words max-w-full">
                     {p.leftText}
                   </div>
                   {p.leftSub && (
-                    <div className="text-xs md:text-sm font-semibold text-indigojp-600 dark:text-indigo-300 mt-1 line-clamp-1">
+                    <div className="text-[11px] sm:text-xs md:text-sm font-semibold text-indigojp-600 dark:text-indigo-300 mt-1 line-clamp-1 max-w-full">
                       {p.leftSub}
                     </div>
                   )}
@@ -151,7 +151,7 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
           </div>
 
           {/* Right Column — Exact Same Fixed Height per Row */}
-          <div className="grid grid-rows-5 gap-3">
+          <div className="grid grid-rows-5 gap-2.5 sm:gap-3">
             {rightShuffled.map((p) => {
               const done = matchedIds.has(p.id);
               const isWrong = wrongFlash === p.id;
@@ -160,7 +160,7 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
                   key={`R-${p.id}`}
                   disabled={done || !selectedLeft}
                   onClick={() => handleSelectRight(p)}
-                  className={`h-[92px] md:h-[100px] px-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                  className={`h-[82px] sm:h-[92px] md:h-[100px] px-2 sm:px-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all min-w-0 ${
                     done
                       ? 'opacity-30 border-matcha-500 bg-matcha-500/10 line-through'
                       : isWrong
@@ -170,11 +170,11 @@ export const SpeedMatchGame: React.FC<SpeedMatchGameProps> = ({ chapterOrder, fo
                       : 'border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900/60 opacity-80'
                   }`}
                 >
-                  <div className="font-jp font-bold text-base md:text-xl leading-tight line-clamp-2">
+                  <div className="font-jp font-bold text-sm sm:text-base md:text-xl leading-tight line-clamp-2 break-words max-w-full">
                     {p.rightText}
                   </div>
                   {p.rightSub && p.rightSub !== p.rightText && (
-                    <div className="font-jp text-xs md:text-sm text-vermilion-500 mt-1 line-clamp-1">
+                    <div className="font-jp text-[11px] sm:text-xs md:text-sm text-vermilion-500 mt-1 line-clamp-1 max-w-full">
                       {p.rightSub}
                     </div>
                   )}

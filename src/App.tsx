@@ -56,9 +56,9 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen washi-grid flex flex-col">
+    <div className="min-h-screen w-full overflow-x-clip washi-grid flex flex-col">
       <Navbar activeView={activeView} onNavigate={handleNavigate} />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 md:py-8">
+      <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
         {activeView === 'dashboard' && <Dashboard onNavigate={handleNavigate} />}
         {activeView === 'kana' && <KanaDojo />}
         {activeView === 'path' && <LearningPath />}

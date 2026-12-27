@@ -493,7 +493,7 @@ export const LearningPath: React.FC = () => {
       {tab === 'vocab-learn' && (
         <div className="space-y-4">
           <div className="stationery-card p-4 flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full sm:flex-1 min-w-0">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
               <input
                 value={chapterSearch}

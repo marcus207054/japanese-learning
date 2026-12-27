@@ -163,7 +163,7 @@ export const ConjugationDojo: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-pop">
-      <div className="stationery-card p-6 space-y-4">
+      <div className="stationery-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-display font-bold flex items-center gap-2">
@@ -243,14 +243,14 @@ export const ConjugationDojo: React.FC = () => {
               清除重選
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
               <select
                 value={levelScope}
                 onChange={(e) => {
                   const v = e.target.value as 'ALL' | JLPTLevel;
                   setLevelScope(v);
                 }}
-                className="px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
+                className="flex-1 sm:flex-none px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
                 title="題庫詞彙級別"
               >
                 <option value="ALL">詞彙：N5+N4 全部</option>
@@ -261,7 +261,7 @@ export const ConjugationDojo: React.FC = () => {
               <select
                 value={posScope}
                 onChange={(e) => setPosScope(e.target.value as 'ALL' | 'verbs' | 'adjs')}
-                className="px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
+                className="flex-1 sm:flex-none px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
                 title="詞性篩選"
               >
                 <option value="ALL">詞性：動詞＋形容詞</option>

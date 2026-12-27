@@ -395,7 +395,7 @@ export const MixturePracticeGame: React.FC<MixturePracticeGameProps> = ({
   };
 
   return (
-    <div className="stationery-card p-6 md:p-8 min-h-[66vh] flex flex-col justify-between gap-6">
+    <div className="stationery-card p-4 sm:p-6 md:p-8 min-h-[66vh] flex flex-col justify-between gap-5 sm:gap-6">
       {/* Top Progress Bar & HUD */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
@@ -435,8 +435,8 @@ export const MixturePracticeGame: React.FC<MixturePracticeGameProps> = ({
       {/* ================================================================= */}
       {currentStep.stepType === 'mcq' && currentStep.question && (
         <div className="flex-1 flex flex-col justify-center gap-5 max-w-4xl w-full mx-auto">
-          <div className="p-8 rounded-3xl bg-sky-50/70 dark:bg-ink-900 border-2 border-sky-200 dark:border-ink-700 text-center space-y-2.5">
-            <div className="text-xl md:text-2xl font-bold font-jp">{currentStep.question.prompt}</div>
+          <div className="p-5 sm:p-8 rounded-3xl bg-sky-50/70 dark:bg-ink-900 border-2 border-sky-200 dark:border-ink-700 text-center space-y-2.5">
+            <div className="text-lg sm:text-xl md:text-2xl font-bold font-jp break-words">{currentStep.question.prompt}</div>
             {currentStep.question.subPrompt && (
               <div className="text-sm opacity-70">{currentStep.question.subPrompt}</div>
             )}

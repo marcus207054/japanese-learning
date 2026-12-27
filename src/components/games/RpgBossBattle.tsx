@@ -259,7 +259,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
   }
 
   return (
-    <div className="stationery-card p-6 md:p-10 min-h-[70vh] flex flex-col justify-between gap-6 animate-pop">
+    <div className="stationery-card p-4 sm:p-6 md:p-10 min-h-[70vh] flex flex-col justify-between gap-5 sm:gap-6 animate-pop">
       {/* JRPG Battle Arena Header */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-ink-900 to-[#292038] text-white space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -318,7 +318,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
           </span>
         </div>
 
-        <div className="text-xl md:text-2xl font-bold font-jp">{q.prompt}</div>
+        <div className="text-lg sm:text-xl md:text-2xl font-bold font-jp break-words">{q.prompt}</div>
         {q.subPrompt && <div className="text-sm opacity-75">{q.subPrompt}</div>}
         {q.hintText && (
           <div>

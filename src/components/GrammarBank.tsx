@@ -219,7 +219,7 @@ export const GrammarBank: React.FC = () => {
 
         {/* Search & Filter Row */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 pt-2 border-t border-washi-200 dark:border-ink-700 text-xs">
-          <div className="relative flex-1 min-w-[220px]">
+          <div className="relative w-full sm:flex-1 min-w-0">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
             <input
               value={search}
@@ -268,7 +268,7 @@ export const GrammarBank: React.FC = () => {
               onChange={(e) =>
                 setChapterFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
               }
-              className="px-3 py-2 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
+              className="w-full sm:w-auto max-w-full px-3 py-2 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
             >
               <option value="ALL">全部文法章節</option>
               {grammarChapters
@@ -326,7 +326,7 @@ export const GrammarBank: React.FC = () => {
                       <div className="font-bold text-sm text-ink-900 dark:text-washi-50">
                         {gp.title}
                       </div>
-                      <div className="p-2.5 rounded-xl bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 font-jp text-xs font-bold text-vermilion-600 dark:text-vermilion-500">
+                      <div className="p-2.5 rounded-xl bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 font-jp text-xs font-bold text-vermilion-600 dark:text-vermilion-500 break-words">
                         {gp.pattern}
                       </div>
                       <p className="text-xs leading-relaxed opacity-85">{gp.explanation}</p>
