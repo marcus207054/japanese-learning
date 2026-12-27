@@ -53,12 +53,31 @@ export function makeChapterTestSaveKey(
   return `${chapterId}::${testKind}`;
 }
 
+function sanitizeSavedQuestions(questions: DynamicQuestion[]): DynamicQuestion[] {
+  return questions.map((q) => {
+    if (q.subPrompt && q.subPrompt.startsWith('文法概念：')) {
+      const label = q.subPrompt.replace(/^文法概念：/, '');
+      const { subPrompt: _removed, ...rest } = q;
+      return {
+        ...rest,
+        hintText: q.hintText ?? `文法提示：${label}`,
+      };
+    }
+    return q;
+  });
+}
+
 export function getSavedChapterTest(
   chapterId: string,
   testKind: 'vocab' | 'tense' | 'boss'
 ): SavedChapterTest | null {
   const map = readMap<SavedChapterTest>(CHAPTER_TEST_SAVE_KEY);
-  return map[makeChapterTestSaveKey(chapterId, testKind)] ?? null;
+  const found = map[makeChapterTestSaveKey(chapterId, testKind)] ?? null;
+  if (!found) return null;
+  return {
+    ...found,
+    questions: sanitizeSavedQuestions(found.questions ?? []),
+  };
 }
 
 export function saveChapterTestSnapshot(snapshot: SavedChapterTest): void {
