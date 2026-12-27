@@ -252,6 +252,7 @@ export type AppView =
   | 'kana'
   | 'path'
   | 'vocab'
+  | 'grammar'
   | 'conjugation'
   | 'mistakes'
   | 'jlpt';

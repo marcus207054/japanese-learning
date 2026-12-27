@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookMarked,
   BookOpen,
   Cloud,
   CloudOff,
@@ -49,6 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
     { id: 'kana', label: '50音道場', icon: <Grid size={18} /> },
     { id: 'path', label: '學習路線', icon: <Compass size={18} /> },
     { id: 'vocab', label: 'N5/N4詞庫', icon: <BookOpen size={18} /> },
+    { id: 'grammar', label: 'N5/N4文法庫', icon: <BookMarked size={18} /> },
     { id: 'conjugation', label: '活用道場', icon: <Swords size={18} /> },
     { id: 'mistakes', label: '錯題庫', icon: <ShieldAlert size={18} />, badge: mistakeCount },
     { id: 'jlpt', label: 'JLPT模擬試', icon: <GraduationCap size={18} /> },

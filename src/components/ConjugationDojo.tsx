@@ -28,33 +28,50 @@ interface Challenge {
   form: ConjugatedForm;
 }
 
+const DRILLABLE_FORMS = CONJUGATION_FORM_LIST.filter((f) => f.key !== 'dictionary');
+const ALL_FORM_KEYS = DRILLABLE_FORMS.map((f) => f.key);
+const N5_FORM_KEYS = DRILLABLE_FORMS.filter((f) => f.level === 'N5').map((f) => f.key);
+const N4_FORM_KEYS = DRILLABLE_FORMS.filter((f) => f.level === 'N4').map((f) => f.key);
+
 export const ConjugationDojo: React.FC = () => {
   const { progress, recordConjugationHit, addMistake } = useApp();
 
   const [levelScope, setLevelScope] = useState<'ALL' | JLPTLevel>('ALL');
-  const [selectedForm, setSelectedForm] = useState<'RANDOM' | ConjugationFormKey>('RANDOM');
+  const [posScope, setPosScope] = useState<'ALL' | 'verbs' | 'adjs'>('ALL');
+  const [selectedForms, setSelectedForms] = useState<ConjugationFormKey[]>(ALL_FORM_KEYS);
   const [srsOnly, setSrsOnly] = useState(false);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [showCurrentFormGuide, setShowCurrentFormGuide] = useState(false);
 
-  const conjugatablePool = useMemo(() => {
+  const weakFormKeys = useMemo(() => {
+    const set = new Set<ConjugationFormKey>();
+    Object.values(progress.mistakeBank).forEach((m) => {
+      if (m.formKey && m.formKey !== 'dictionary') set.add(m.formKey);
+    });
+    return Array.from(set);
+  }, [progress.mistakeBank]);
+
+  const getPoolFor = (lvl: 'ALL' | JLPTLevel, pos: 'ALL' | 'verbs' | 'adjs') => {
     return ALL_VOCAB.filter((v) => {
       if (!isConjugatable(v.pos)) return false;
-      if (levelScope !== 'ALL' && v.level !== levelScope) return false;
+      if (lvl !== 'ALL' && v.level !== lvl) return false;
+      if (pos === 'verbs' && (v.pos === 'i-adj' || v.pos === 'na-adj')) return false;
+      if (pos === 'adjs' && v.pos !== 'i-adj' && v.pos !== 'na-adj') return false;
       return true;
     });
-  }, [levelScope]);
+  };
 
-  const buildChallenge = (): Challenge => {
-    const allowedForms = CONJUGATION_FORM_LIST.filter((f) => {
-      if (f.key === 'dictionary') return false;
-      if (selectedForm !== 'RANDOM') return f.key === selectedForm;
-      if (levelScope !== 'ALL') return f.level === levelScope;
-      return true;
-    }).map((f) => f.key);
+  const buildChallenge = (
+    overrideForms?: ConjugationFormKey[],
+    overrideLevel?: 'ALL' | JLPTLevel,
+    overridePos?: 'ALL' | 'verbs' | 'adjs'
+  ): Challenge => {
+    const activeForms = (overrideForms ?? selectedForms).filter((f) => f !== 'dictionary');
+    const allowedForms = activeForms.length > 0 ? activeForms : ALL_FORM_KEYS;
+    const poolWords = getPoolFor(overrideLevel ?? levelScope, overridePos ?? posScope);
 
     const candidates: Array<{ word: VocabItem; formKey: ConjugationFormKey; due: boolean }> = [];
-    for (const w of conjugatablePool) {
+    for (const w of poolWords) {
       const applicable = getApplicableForms(w.pos);
       for (const fk of allowedForms) {
         if (applicable.includes(fk)) {
@@ -65,8 +82,19 @@ export const ConjugationDojo: React.FC = () => {
       }
     }
 
-    const filtered = srsOnly ? candidates.filter((c) => c.due) : candidates;
-    const pool = filtered.length > 0 ? filtered : candidates;
+    // Fallback if user selected e.g. adjs + passive (which doesn't apply to adjs)
+    const finalCandidates =
+      candidates.length > 0
+        ? candidates
+        : getPoolFor('ALL', 'ALL')
+            .flatMap((w) =>
+              getApplicableForms(w.pos)
+                .filter((fk) => allowedForms.includes(fk))
+                .map((fk) => ({ word: w, formKey: fk, due: isCardDue(progress.srsCards[`${w.id}::${fk}`]) }))
+            );
+
+    const filtered = srsOnly ? finalCandidates.filter((c) => c.due) : finalCandidates;
+    const pool = filtered.length > 0 ? filtered : finalCandidates;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const conj = conjugateWord(pick.word, pick.formKey)!;
     return { word: pick.word, form: conj };
@@ -79,11 +107,21 @@ export const ConjugationDojo: React.FC = () => {
   const [result, setResult] = useState<{ correct: boolean; userNormalized: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const nextQuestion = () => {
-    setChallenge(buildChallenge());
+  const nextQuestion = (
+    overrideForms?: ConjugationFormKey[],
+    overrideLevel?: 'ALL' | JLPTLevel,
+    overridePos?: 'ALL' | 'verbs' | 'adjs'
+  ) => {
+    setChallenge(buildChallenge(overrideForms, overrideLevel, overridePos));
     setRawInput('');
     setResult(null);
     setTimeout(() => inputRef.current?.focus(), 40);
+  };
+
+  const toggleForm = (key: ConjugationFormKey) => {
+    setSelectedForms((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -147,59 +185,178 @@ export const ConjugationDojo: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-washi-200 dark:border-ink-700 text-xs">
-          <div className="flex gap-1.5">
-            {([
-              { id: 'ALL', label: '全部（22 種）' },
-              { id: 'N5', label: 'N5（10 種）' },
-              { id: 'N4', label: 'N4（12 種）' },
-            ] as const).map((opt) => (
+        <div className="space-y-3 pt-3 border-t border-washi-200 dark:border-ink-700 text-xs">
+          {/* Row 1: Quick Presets + Word Pool + SRS */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold opacity-70">快捷預設：</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLevelScope('ALL');
+                setSelectedForms(ALL_FORM_KEYS);
+                nextQuestion(ALL_FORM_KEYS, 'ALL');
+              }}
+              className="px-2.5 py-1.5 rounded-xl font-bold border border-washi-200 dark:border-ink-700 hover:border-vermilion-500 bg-washi-50 dark:bg-ink-900"
+            >
+              全選 ({ALL_FORM_KEYS.length}種)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLevelScope('N5');
+                setSelectedForms(N5_FORM_KEYS);
+                nextQuestion(N5_FORM_KEYS, 'N5');
+              }}
+              className="px-2.5 py-1.5 rounded-xl font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+            >
+              只選 N5 ({N5_FORM_KEYS.length}種)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLevelScope('N4');
+                setSelectedForms(N4_FORM_KEYS);
+                nextQuestion(N4_FORM_KEYS, 'N4');
+              }}
+              className="px-2.5 py-1.5 rounded-xl font-bold border border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20"
+            >
+              只選 N4 ({N4_FORM_KEYS.length}種)
+            </button>
+            {weakFormKeys.length > 0 && (
               <button
-                key={opt.id}
+                type="button"
                 onClick={() => {
-                  setLevelScope(opt.id);
-                  setSelectedForm('RANDOM');
+                  setLevelScope('ALL');
+                  setSelectedForms(weakFormKeys);
+                  nextQuestion(weakFormKeys, 'ALL');
                 }}
-                className={`px-3 py-1.5 rounded-xl font-bold border ${
-                  levelScope === opt.id
-                    ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 border-transparent'
-                    : 'border-washi-200 dark:border-ink-700'
-                }`}
+                className="px-2.5 py-1.5 rounded-xl font-bold border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
               >
-                {opt.label}
+                🎯 只練錯題弱項 ({weakFormKeys.length}種)
               </button>
-            ))}
+            )}
+            <button
+              type="button"
+              onClick={() => setSelectedForms([])}
+              className="px-2.5 py-1.5 rounded-xl font-bold border border-washi-200 dark:border-ink-700 opacity-70 hover:opacity-100"
+            >
+              清除重選
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <select
+                value={levelScope}
+                onChange={(e) => {
+                  const v = e.target.value as 'ALL' | JLPTLevel;
+                  setLevelScope(v);
+                }}
+                className="px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
+                title="題庫詞彙級別"
+              >
+                <option value="ALL">詞彙：N5+N4 全部</option>
+                <option value="N5">詞彙：只用 N5 詞</option>
+                <option value="N4">詞彙：只用 N4 詞</option>
+              </select>
+
+              <select
+                value={posScope}
+                onChange={(e) => setPosScope(e.target.value as 'ALL' | 'verbs' | 'adjs')}
+                className="px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
+                title="詞性篩選"
+              >
+                <option value="ALL">詞性：動詞＋形容詞</option>
+                <option value="verbs">詞性：只練動詞</option>
+                <option value="adjs">詞性：只練形容詞</option>
+              </select>
+
+              <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={srsOnly}
+                  onChange={(e) => setSrsOnly(e.target.checked)}
+                  className="rounded accent-vermilion-500"
+                />
+                SRS 到期優先
+              </label>
+            </div>
           </div>
 
-          <select
-            value={selectedForm}
-            onChange={(e) => setSelectedForm(e.target.value as 'RANDOM' | ConjugationFormKey)}
-            className="px-3 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-900 font-bold"
-          >
-            <option value="RANDOM">隨機混合考所有時態</option>
-            {CONJUGATION_FORM_LIST.filter((f) => f.key !== 'dictionary').map((f) => (
-              <option key={f.key} value={f.key}>
-                [{f.level}] {f.label}
-              </option>
-            ))}
-          </select>
+          {/* Row 2: Multi-Select Form Chips (N5 & N4) */}
+          <div className="p-3.5 rounded-2xl bg-washi-50 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">
+                自由多選練習時態（已揀{' '}
+                <strong className={selectedForms.length === 0 ? 'text-rose-500' : 'text-vermilion-500'}>
+                  {selectedForms.length}
+                </strong>{' '}
+                / {ALL_FORM_KEYS.length} 種）：
+              </span>
+              <button
+                type="button"
+                disabled={selectedForms.length === 0}
+                onClick={() => nextQuestion()}
+                className="px-3.5 py-1.5 rounded-xl bg-vermilion-500 hover:bg-vermilion-600 disabled:opacity-40 text-white font-bold shadow-sm"
+              >
+                套用自訂組合並出題 ↻
+              </button>
+            </div>
 
-          <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-            <input
-              type="checkbox"
-              checked={srsOnly}
-              onChange={(e) => setSrsOnly(e.target.checked)}
-              className="rounded accent-vermilion-500"
-            />
-            優先抽考 SRS 到期詞
-          </label>
+            {selectedForms.length === 0 && (
+              <div className="text-[11px] font-bold text-rose-500">
+                ⚠️ 請最少點選 1 種你想針對練習嘅時態！
+              </div>
+            )}
 
-          <button
-            onClick={nextQuestion}
-            className="ml-auto px-3 py-1.5 rounded-xl bg-washi-100 dark:bg-ink-900 font-bold hover:text-vermilion-500"
-          >
-            套用並換題 ↻
-          </button>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                  N5
+                </span>
+                {DRILLABLE_FORMS.filter((f) => f.level === 'N5').map((f) => {
+                  const active = selectedForms.includes(f.key);
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => toggleForm(f.key)}
+                      className={`px-2.5 py-1 rounded-lg font-bold border transition-all text-[11px] ${
+                        active
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : 'border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 opacity-70 hover:opacity-100 hover:border-emerald-500'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 shrink-0">
+                  N4
+                </span>
+                {DRILLABLE_FORMS.filter((f) => f.level === 'N4').map((f) => {
+                  const active = selectedForms.includes(f.key);
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => toggleForm(f.key)}
+                      className={`px-2.5 py-1 rounded-lg font-bold border transition-all text-[11px] ${
+                        active
+                          ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                          : 'border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 opacity-70 hover:opacity-100 hover:border-violet-500'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

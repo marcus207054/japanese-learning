@@ -6,6 +6,7 @@ import { Dashboard } from './components/Dashboard';
 import { KanaDojo } from './components/KanaDojo';
 import { LearningPath } from './components/LearningPath';
 import { VocabExplorer } from './components/VocabExplorer';
+import { GrammarBank } from './components/GrammarBank';
 import { ConjugationDojo } from './components/ConjugationDojo';
 import { MistakeBank } from './components/MistakeBank';
 import { JLPTCenter } from './components/JLPTCenter';
@@ -15,6 +16,7 @@ const VALID_VIEWS: AppView[] = [
   'kana',
   'path',
   'vocab',
+  'grammar',
   'conjugation',
   'mistakes',
   'jlpt',
@@ -61,6 +63,7 @@ const AppContent: React.FC = () => {
         {activeView === 'kana' && <KanaDojo />}
         {activeView === 'path' && <LearningPath />}
         {activeView === 'vocab' && <VocabExplorer />}
+        {activeView === 'grammar' && <GrammarBank />}
         {activeView === 'conjugation' && <ConjugationDojo />}
         {activeView === 'mistakes' && <MistakeBank />}
         {activeView === 'jlpt' && <JLPTCenter />}
