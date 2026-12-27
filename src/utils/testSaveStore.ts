@@ -3,10 +3,12 @@ import { DynamicQuestion, PracticeFocus } from './questionGenerator';
 const CHAPTER_TEST_SAVE_KEY = 'kotoba_dojo_saved_chapter_tests_v1';
 const JLPT_SAVE_KEY = 'kotoba_dojo_saved_jlpt_v1';
 
+export type ChapterTestKind = 'vocab' | 'tense' | 'boss' | 'ai';
+
 export interface SavedChapterTest {
   saveKey: string; // `${chapterId}::${testKind}`
   chapterId: string;
-  testKind: 'vocab' | 'tense' | 'boss';
+  testKind: ChapterTestKind;
   focus: PracticeFocus;
   isPlacementSkip: boolean;
   questions: DynamicQuestion[];
@@ -48,7 +50,7 @@ function writeMap<T>(storageKey: string, map: Record<string, T>): void {
 
 export function makeChapterTestSaveKey(
   chapterId: string,
-  testKind: 'vocab' | 'tense' | 'boss'
+  testKind: ChapterTestKind
 ): string {
   return `${chapterId}::${testKind}`;
 }
@@ -70,7 +72,7 @@ function sanitizeSavedQuestions(questions: DynamicQuestion[]): DynamicQuestion[]
 
 export function getSavedChapterTest(
   chapterId: string,
-  testKind: 'vocab' | 'tense' | 'boss'
+  testKind: ChapterTestKind
 ): SavedChapterTest | null {
   const map = readMap<SavedChapterTest>(CHAPTER_TEST_SAVE_KEY);
   const found = map[makeChapterTestSaveKey(chapterId, testKind)] ?? null;
@@ -89,7 +91,7 @@ export function saveChapterTestSnapshot(snapshot: SavedChapterTest): void {
 
 export function clearSavedChapterTest(
   chapterId: string,
-  testKind: 'vocab' | 'tense' | 'boss'
+  testKind: ChapterTestKind
 ): void {
   const map = readMap<SavedChapterTest>(CHAPTER_TEST_SAVE_KEY);
   delete map[makeChapterTestSaveKey(chapterId, testKind)];

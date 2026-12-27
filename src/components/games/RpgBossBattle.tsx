@@ -12,6 +12,7 @@ import { speakJapanese } from '../../utils/speech';
 import { useApp } from '../../context/AppContext';
 import { AudioButton } from '../AudioButton';
 import {
+  ChapterTestKind,
   clearSavedChapterTest,
   makeChapterTestSaveKey,
   saveChapterTestSnapshot,
@@ -23,7 +24,7 @@ import { GradeStamp } from '../GradeStamp';
 
 interface RpgBossBattleProps {
   chapter: ChapterDefinition;
-  testKind: 'vocab' | 'tense' | 'boss';
+  testKind: ChapterTestKind;
   focus: PracticeFocus;
   customQuestions?: DynamicQuestion[];
   resumeSnapshot?: SavedChapterTest | null;
@@ -267,7 +268,9 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
         </div>
         <p className="text-sm opacity-80">
           {battleState === 'won'
-            ? `${gradeMeta.description} 本項測驗印章已蓋妥！完成本課全部必考測驗即會自動計出單元總評印章並解鎖下一課。`
+            ? testKind === 'ai'
+              ? `${gradeMeta.description} AI 挑戰獨立印章已蓋妥！（此項為可選加分挑戰，唔會影響主線 Boss 進度或單元總評）`
+              : `${gradeMeta.description} 本項測驗印章已蓋妥！完成本課全部必考測驗即會自動計出單元總評印章並解鎖下一課。`
             : '所有心心已用完（評級 F），所有答錯嘅題目已收入錯題庫，溫完隨時再嚟重考拎 A+！'}
         </p>
         <button
@@ -292,6 +295,8 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
                 <Crown size={13} />{' '}
                 {isPlacementSkip
                   ? `跳級試煉 Boss（${questions.length}回合）`
+                  : testKind === 'ai'
+                  ? `✨ 第 ${chapter.order} 課 AI 情景挑戰（${questions.length}回合）`
                   : focus === 'vocab'
                   ? `第 ${chapter.order} 課全詞彙大考（共 ${questions.length} 詞）`
                   : focus === 'tense'

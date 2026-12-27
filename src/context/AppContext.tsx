@@ -178,8 +178,8 @@ interface AppContextValue {
   completeUnitLesson: (unitId: string) => void;
   completeUnitDrill: (unitId: string) => void;
   completeUnitBoss: (unitId: string) => void;
-  recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss', grade?: TestGrade) => boolean;
-  recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss') => void;
+  recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai', grade?: TestGrade) => boolean;
+  recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
   unlockUnit: (unitId: string) => void;
   addMistake: (mistake: Omit<MistakeItem, 'wrongCount' | 'clearedCount' | 'updatedAt'>) => void;
   resolveMistake: (mistakeId: string, correct: boolean) => void;
@@ -392,7 +392,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordChapterTestPass = (
     chapterId: string,
-    testKind: 'vocab' | 'tense' | 'boss',
+    testKind: 'vocab' | 'tense' | 'boss' | 'ai',
     grade: TestGrade = 'A'
   ): boolean => {
     const chapterIndex = CHAPTERS.findIndex((c) => c.id === chapterId);
@@ -400,9 +400,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nextChapter = chapterIndex >= 0 ? CHAPTERS[chapterIndex + 1] : undefined;
     const prevRecord = progress.chapterTestsPassed?.[chapterId] ?? {};
     const nextRecord = { ...prevRecord, [testKind]: true };
-    const allPassed = chapter?.isVocabOnly
-      ? Boolean(nextRecord.vocab && nextRecord.boss)
-      : Boolean(nextRecord.vocab && nextRecord.tense && nextRecord.boss);
+    // AI challenge is optional and NEVER unlocks/counts as Boss or main progression!
+    const allPassed =
+      testKind === 'ai'
+        ? false
+        : chapter?.isVocabOnly
+        ? Boolean(nextRecord.vocab && nextRecord.boss)
+        : Boolean(nextRecord.vocab && nextRecord.tense && nextRecord.boss);
 
     mutate((prev) => {
       const existing = prev.chapterTestsPassed?.[chapterId] ?? {};
@@ -419,9 +423,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const firstTimeThisTest = !existing[testKind];
+      const xpBonus =
+        testKind === 'ai'
+          ? firstTimeThisTest
+            ? 30
+            : 12
+          : firstTimeThisTest
+          ? testKind === 'boss'
+            ? 60
+            : 35
+          : 12;
+
       return {
         ...prev,
-        xp: prev.xp + (firstTimeThisTest ? (testKind === 'boss' ? 60 : 35) : 12),
+        xp: prev.xp + xpBonus,
         unlockedUnitIds: Array.from(unlocked),
         completedBossUnitIds: Array.from(completedBoss),
         chapterTestsPassed: {
@@ -437,7 +452,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         daily: {
           ...prev.daily,
-          lessonsCompleted: prev.daily.lessonsCompleted + (firstTimeThisTest ? 1 : 0),
+          lessonsCompleted: prev.daily.lessonsCompleted + (firstTimeThisTest && testKind !== 'ai' ? 1 : 0),
         },
       };
     });
@@ -445,7 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return allPassed;
   };
 
-  const recordChapterTestFail = (chapterId: string, testKind: 'vocab' | 'tense' | 'boss') => {
+  const recordChapterTestFail = (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => {
     mutate((prev) => {
       const existingGrades = prev.chapterTestGrades?.[chapterId] ?? {};
       const nextGrade = pickHigherGrade(existingGrades[testKind], 'F');

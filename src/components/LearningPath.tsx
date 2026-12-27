@@ -37,6 +37,7 @@ import { HandwritingGame } from './games/HandwritingGame';
 import { RpgBossBattle } from './games/RpgBossBattle';
 import { TenseGuideCard } from './TenseGuideCard';
 import {
+  ChapterTestKind,
   clearSavedChapterTest,
   getSavedChapterTest,
   SavedChapterTest,
@@ -68,7 +69,7 @@ export const LearningPath: React.FC = () => {
   const [chapterPosFilter, setChapterPosFilter] = useState<'ALL' | PartOfSpeech>('ALL');
 
   const [activeBattle, setActiveBattle] = useState<{
-    testKind: 'vocab' | 'tense' | 'boss';
+    testKind: ChapterTestKind;
     focus: PracticeFocus;
     isPlacementSkip: boolean;
     customQuestions?: DynamicQuestion[];
@@ -77,7 +78,7 @@ export const LearningPath: React.FC = () => {
 
   const [resumePrompt, setResumePrompt] = useState<{
     chapter: ChapterDefinition;
-    testKind: 'vocab' | 'tense' | 'boss';
+    testKind: ChapterTestKind;
     focus: PracticeFocus;
     isPlacementSkip: boolean;
     snapshot: SavedChapterTest;
@@ -85,7 +86,7 @@ export const LearningPath: React.FC = () => {
 
   const requestStartTest = (
     chapter: ChapterDefinition,
-    testKind: 'vocab' | 'tense' | 'boss',
+    testKind: ChapterTestKind,
     focus: PracticeFocus,
     isPlacementSkip: boolean
   ) => {
@@ -188,17 +189,20 @@ export const LearningPath: React.FC = () => {
     try {
       const aiQs = await generateGeminiChapterQuestions({
         chapterOrder: selectedChapter.order,
-        focus: practiceFocus,
-        count: 8,
+        focus: selectedChapter.isVocabOnly ? 'vocab' : 'mixed',
+        count: 10,
       });
+      clearSavedChapterTest(selectedChapter.id, 'ai');
       setActiveBattle({
-        testKind: 'boss',
-        focus: practiceFocus,
+        testKind: 'ai',
+        focus: selectedChapter.isVocabOnly ? 'vocab' : 'mixed',
         isPlacementSkip: false,
         customQuestions: aiQs,
+        resumeSnapshot: null,
       });
+      pushPathStep(selectedChapter.id, 'test', true, false);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Gemini AI 連線失敗');
+      setAiError(err instanceof Error ? err.message : 'AI 連線失敗');
     } finally {
       setAiLoading(false);
     }
@@ -931,26 +935,39 @@ export const LearningPath: React.FC = () => {
               </button>
             </div>
 
-            {/* Optional Server-Side AI */}
-            <div className="stationery-card p-6 space-y-3 flex flex-col justify-between">
-              <div className="space-y-1.5">
-                <div className="text-xs font-black text-purple-600 dark:text-purple-400">可選 AI 擴充（後端安全 Key）</div>
+            {/* Optional AI Bonus Challenge (Independent Stamp, Does NOT Affect Boss or Unit Average) */}
+            <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.ai ? 'border-purple-500/50' : ''}`}>
+              <GradeStamp
+                grade={
+                  chapterGrades?.ai ??
+                  (getSavedChapterTest(selectedChapter.id, 'ai')?.idx ? 'WIP' : 'PENDING')
+                }
+                variant="overlay"
+                size="lg"
+              />
+              <div className="relative z-10 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-black">
+                  <span className="text-purple-600 dark:text-purple-400">可選進階挑戰（獨立印章）</span>
+                  {passed.ai && <span className="text-purple-600 dark:text-purple-300">✓ 已完成</span>}
+                </div>
                 <h3 className="text-lg font-display font-bold flex items-center gap-1.5">
-                  <Wand2 size={18} className="text-purple-500" /> AI 即時情景出題
+                  <Wand2 size={18} className="text-purple-500" /> AI 即時情景出題（10 題）
                 </h3>
                 <p className="text-xs opacity-80">
-                  於 Vercel 加入私密環境變數 <code>AI_API_KEY</code>（無 <code>VITE_</code> 前綴，支援 DeepSeek / Qwen 等），經安全後端只用第 1–{selectedChapter.order} 課已學詞彙同時態即時出全新情景題！
+                  由 AI 老師根據你第 1–{selectedChapter.order} 課已學詞彙、文法同時態即時生成 10 條全新情景題！獨立蓋印加分，唔影響主線 Boss 或單元總評。
                 </p>
                 {aiError && <div className="text-[11px] text-rose-500 font-semibold">{aiError}</div>}
               </div>
               <button
                 onClick={launchGeminiChallenge}
                 disabled={aiLoading}
-                className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm disabled:opacity-50"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm disabled:opacity-50"
               >
                 {aiLoading
-                  ? 'AI 出題緊...'
-                  : '✨ 用 AI 即時生成新戰局'}
+                  ? 'AI 出題緊（生成 10 條新題）...'
+                  : passed.ai
+                  ? '✨ 再玩 AI 情景挑戰（挑戰更高印章）'
+                  : '✨ 用 AI 即時生成 10 題新戰局'}
               </button>
             </div>
           </div>
