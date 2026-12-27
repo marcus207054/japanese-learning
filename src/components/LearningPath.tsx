@@ -215,11 +215,14 @@ export const LearningPath: React.FC = () => {
     return (
       <div
         key={ch.id}
-        className={`stationery-card p-5 flex flex-col justify-between gap-3.5 transition-all ${
+        className={`relative overflow-hidden stationery-card p-5 flex flex-col justify-between gap-3.5 transition-all ${
           !unlocked ? 'opacity-80' : 'hover:border-vermilion-500 hover:-translate-y-0.5'
         }`}
       >
-        <div className="space-y-2">
+        {unitAvgGrade && (
+          <GradeStamp grade={unitAvgGrade} variant="overlay" size="md" caption="單元總評" />
+        )}
+        <div className="relative z-10 space-y-2">
           <div className={`h-1.5 w-full rounded-full bg-gradient-to-r ${ch.color}`} />
           <div className="flex items-center justify-between gap-1 pt-1">
             <div className="flex flex-wrap items-center gap-1">
@@ -255,11 +258,7 @@ export const LearningPath: React.FC = () => {
 
           <div className="flex items-start justify-between gap-2">
             <h2 className="font-display font-bold text-sm leading-snug">{ch.title}</h2>
-            {unitAvgGrade ? (
-              <GradeStamp grade={unitAvgGrade} size="sm" caption="總評" />
-            ) : (
-              <span className="text-2xl shrink-0">{ch.bossEmoji}</span>
-            )}
+            <span className="text-2xl shrink-0">{ch.bossEmoji}</span>
           </div>
 
           <p className="text-[11px] opacity-75 line-clamp-2">{ch.subtitle}</p>
@@ -457,8 +456,11 @@ export const LearningPath: React.FC = () => {
       </div>
 
       {/* Chapter Header */}
-      <div className="stationery-card p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="relative overflow-hidden stationery-card p-6 space-y-4">
+        {unitOverallGrade && (
+          <GradeStamp grade={unitOverallGrade} variant="overlay" size="lg" caption="單元總評" />
+        )}
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-washi-100 dark:bg-ink-900 flex items-center justify-center text-3xl border border-washi-200 dark:border-ink-700">
               {selectedChapter.bossEmoji}
@@ -480,9 +482,6 @@ export const LearningPath: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            {unitOverallGrade && (
-              <GradeStamp grade={unitOverallGrade} size="md" caption="單元總評" />
-            )}
             <button
               onClick={() => completeUnitLesson(selectedChapter.id)}
               className="px-4 py-2 rounded-xl bg-matcha-500/15 text-matcha-700 dark:text-matcha-300 font-bold text-xs hover:bg-matcha-500/25 shrink-0"
@@ -788,29 +787,25 @@ export const LearningPath: React.FC = () => {
 
           <div className="grid md:grid-cols-2 gap-4">
             {/* Test 1: Vocab Test */}
-            <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.vocab ? 'border-matcha-500/50' : ''}`}>
-              <div className="space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-black">
-                      <span className="text-emerald-600 dark:text-emerald-400">必考項目 1</span>
-                      {passed.vocab && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
-                    </div>
-                    <h3 className="text-lg font-display font-bold">
-                      📖 詞彙專項測驗（全課 {chapterVocabOnly.length} 詞）
-                    </h3>
-                  </div>
-                  {chapterGrades?.vocab && (
-                    <GradeStamp grade={chapterGrades.vocab} size="sm" caption="詞彙" />
-                  )}
+            <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.vocab ? 'border-matcha-500/50' : ''}`}>
+              {chapterGrades?.vocab && (
+                <GradeStamp grade={chapterGrades.vocab} variant="overlay" size="lg" caption="詞彙試" />
+              )}
+              <div className="relative z-10 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-black">
+                  <span className="text-emerald-600 dark:text-emerald-400">必考項目 1</span>
+                  {passed.vocab && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
                 </div>
+                <h3 className="text-lg font-display font-bold">
+                  📖 詞彙專項測驗（全課 {chapterVocabOnly.length} 詞）
+                </h3>
                 <p className="text-xs opacity-80">
                   100% 覆蓋本課全部 {chapterVocabOnly.length} 個新詞（隨機順序零重複），混合漢字讀音、聽力同打字！
                 </p>
               </div>
               <button
                 onClick={() => requestStartTest(selectedChapter, 'vocab', 'vocab', false)}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"
               >
                 <Swords size={15} />{' '}
                 {getSavedChapterTest(selectedChapter.id, 'vocab')?.idx
@@ -823,22 +818,18 @@ export const LearningPath: React.FC = () => {
 
             {/* Test 2: Tense Test (Hidden for Vocab-Only breather units) */}
             {!selectedChapter.isVocabOnly && (
-              <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.tense ? 'border-matcha-500/50' : ''}`}>
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs font-black">
-                        <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
-                        {passed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
-                      </div>
-                      <h3 className="text-lg font-display font-bold">
-                        ⚡ 時態與文法專項測驗（{tenseTestPlan?.totalQuestions ?? 24} 回合）
-                      </h3>
-                    </div>
-                    {chapterGrades?.tense && (
-                      <GradeStamp grade={chapterGrades.tense} size="sm" caption="時態" />
-                    )}
+              <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.tense ? 'border-matcha-500/50' : ''}`}>
+                {chapterGrades?.tense && (
+                  <GradeStamp grade={chapterGrades.tense} variant="overlay" size="lg" caption="時態試" />
+                )}
+                <div className="relative z-10 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-black">
+                    <span className="text-indigojp-600 dark:text-indigo-400">必考項目 2</span>
+                    {passed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
                   </div>
+                  <h3 className="text-lg font-display font-bold">
+                    ⚡ 時態與文法專項測驗（{tenseTestPlan?.totalQuestions ?? 24} 回合）
+                  </h3>
                   <p className="text-xs opacity-80">
                     100% 覆蓋本課全部 <strong>{tenseTestPlan?.conceptLabels.length ?? 4} 個概念</strong>（每個概念最少 6 題，全部隨機打亂）：
                     {tenseTestPlan && tenseTestPlan.conceptLabels.length > 0
@@ -848,7 +839,7 @@ export const LearningPath: React.FC = () => {
                 </div>
                 <button
                   onClick={() => requestStartTest(selectedChapter, 'tense', 'tense', false)}
-                  className="w-full py-2.5 rounded-xl bg-indigojp-500 hover:bg-indigojp-600 text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                  className="relative z-10 w-full py-2.5 rounded-xl bg-indigojp-500 hover:bg-indigojp-600 text-white font-bold text-sm flex items-center justify-center gap-1.5"
                 >
                   <Swords size={15} />{' '}
                   {getSavedChapterTest(selectedChapter.id, 'tense')?.idx
@@ -861,22 +852,18 @@ export const LearningPath: React.FC = () => {
             )}
 
             {/* Test 3: Boss Battle */}
-            <div className={`stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${passed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
-              <div className="space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-black">
-                      <span className="text-vermilion-500">必考項目 {selectedChapter.isVocabOnly ? '2' : '3'}</span>
-                      {passed.boss && <span className="text-matcha-600 dark:text-matcha-500">✓ 已擊敗</span>}
-                    </div>
-                    <h3 className="text-lg font-display font-bold">
-                      {selectedChapter.bossEmoji} 綜合 Boss 戰：{selectedChapter.bossName}（24 回合）
-                    </h3>
-                  </div>
-                  {chapterGrades?.boss && (
-                    <GradeStamp grade={chapterGrades.boss} size="sm" caption="BOSS" />
-                  )}
+            <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${passed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
+              {chapterGrades?.boss && (
+                <GradeStamp grade={chapterGrades.boss} variant="overlay" size="lg" caption="BOSS戰" />
+              )}
+              <div className="relative z-10 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-black">
+                  <span className="text-vermilion-500">必考項目 {selectedChapter.isVocabOnly ? '2' : '3'}</span>
+                  {passed.boss && <span className="text-matcha-600 dark:text-matcha-500">✓ 已擊敗</span>}
                 </div>
+                <h3 className="text-lg font-display font-bold">
+                  {selectedChapter.bossEmoji} 綜合 Boss 戰：{selectedChapter.bossName}（24 回合）
+                </h3>
                 <p className="text-xs opacity-80">
                   24 回合隨機混合所有已學詞彙＋時態，3 連擊發動奧義！連同上述分科試全部通過即自動解鎖下一課！
                 </p>
@@ -890,7 +877,7 @@ export const LearningPath: React.FC = () => {
                     false
                   )
                 }
-                className="w-full py-3 rounded-xl bg-vermilion-500 hover:bg-vermilion-600 text-white font-bold text-sm shadow-arcade flex items-center justify-center gap-1.5"
+                className="relative z-10 w-full py-3 rounded-xl bg-vermilion-500 hover:bg-vermilion-600 text-white font-bold text-sm shadow-arcade flex items-center justify-center gap-1.5"
               >
                 <Crown size={16} />{' '}
                 {getSavedChapterTest(selectedChapter.id, 'boss')?.idx

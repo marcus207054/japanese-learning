@@ -253,7 +253,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
           <div className="text-5xl sm:text-6xl">{battleState === 'won' ? '🏆' : '😵'}</div>
           <GradeStamp
             grade={finalGrade}
-            size="lg"
+            size="xl"
             caption={testKind === 'vocab' ? '詞彙試' : testKind === 'tense' ? '時態試' : 'BOSS'}
           />
         </div>
