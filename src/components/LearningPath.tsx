@@ -931,15 +931,15 @@ export const LearningPath: React.FC = () => {
               </button>
             </div>
 
-            {/* Optional Gemini AI */}
+            {/* Optional Server-Side AI */}
             <div className="stationery-card p-6 space-y-3 flex flex-col justify-between">
               <div className="space-y-1.5">
-                <div className="text-xs font-black text-purple-600 dark:text-purple-400">可選 AI 擴充</div>
+                <div className="text-xs font-black text-purple-600 dark:text-purple-400">可選 AI 擴充（後端安全 Key）</div>
                 <h3 className="text-lg font-display font-bold flex items-center gap-1.5">
-                  <Wand2 size={18} className="text-purple-500" /> Gemini AI 即時情景出題
+                  <Wand2 size={18} className="text-purple-500" /> AI 即時情景出題
                 </h3>
                 <p className="text-xs opacity-80">
-                  連接免費 <code>VITE_GEMINI_API_KEY</code>，AI 會嚴格只用你第 1–{selectedChapter.order} 課學過嘅詞彙同時態即時出全新情景題！
+                  於 Vercel 加入私密環境變數 <code>AI_API_KEY</code>（無 <code>VITE_</code> 前綴，支援 DeepSeek / Qwen 等），經安全後端只用第 1–{selectedChapter.order} 課已學詞彙同時態即時出全新情景題！
                 </p>
                 {aiError && <div className="text-[11px] text-rose-500 font-semibold">{aiError}</div>}
               </div>
@@ -949,10 +949,8 @@ export const LearningPath: React.FC = () => {
                 className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm disabled:opacity-50"
               >
                 {aiLoading
-                  ? 'Gemini 出題緊...'
-                  : isGeminiConfigured
-                  ? '✨ 用 Gemini AI 即時生成新戰局'
-                  : '✨ 啟用 Gemini AI（需於 .env 加入 Key）'}
+                  ? 'AI 出題緊...'
+                  : '✨ 用 AI 即時生成新戰局'}
               </button>
             </div>
           </div>

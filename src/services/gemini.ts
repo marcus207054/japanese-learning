@@ -2,24 +2,18 @@ import { DynamicQuestion, PracticeFocus } from '../utils/questionGenerator';
 import { getCumulativePool } from '../data/chapters';
 import { FORM_META_MAP } from '../utils/conjugationEngine';
 
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-
-export const isGeminiConfigured = Boolean(GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 10);
+// 前端唔再儲存任何私密 API Key，統一由後端 /api/ai-questions 安全呼叫
+export const isGeminiConfigured = true;
 
 /**
- * Optional Gemini API generator: creates fresh contextual Japanese questions
- * STRICTLY constrained to the words & tenses the learner has unlocked up to `chapterOrder`,
- * with natural Hong Kong Cantonese explanations!
+ * 透過安全後端 /api/ai-questions 呼叫 OpenAI-compatible AI 生成全新情景題，
+ * 嚴格限制只用學員喺第 1–chapterOrder 課學過嘅詞彙同時態，並以香港廣東話解釋！
  */
 export async function generateGeminiChapterQuestions(options: {
   chapterOrder: number;
   focus: PracticeFocus;
   count?: number;
 }): Promise<DynamicQuestion[]> {
-  if (!isGeminiConfigured || !GEMINI_API_KEY) {
-    throw new Error('未設定 VITE_GEMINI_API_KEY，請喺 .env 加入你嘅免費 Gemini API Key。');
-  }
-
   const { chapterOrder, focus, count = 6 } = options;
   const pool = getCumulativePool(chapterOrder);
   const sampleWords = pool.allAllowedVocab
@@ -42,35 +36,31 @@ export async function generateGeminiChapterQuestions(options: {
   "explanation": "清晰廣東話解釋"
 }`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7 },
-      }),
-    }
-  );
+  const res = await fetch('/api/ai-questions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  });
 
-  if (!res.ok) {
-    throw new Error(`Gemini API 呼叫失敗 (${res.status})，已切換回內建動態題庫。`);
+  const payload = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    questions?: Array<{
+      prompt: string;
+      choices: string[];
+      answerIndex: number;
+      expectedKana: string;
+      explanation: string;
+    }>;
+  };
+
+  if (!res.ok || !Array.isArray(payload.questions)) {
+    throw new Error(
+      payload.error || `AI 後端呼叫失敗 (${res.status})，請確認已於 Vercel 加入 AI_API_KEY。`
+    );
   }
 
-  const data = await res.json();
-  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
-  const cleaned = text.replace(/```json|```/g, '').trim();
-  const parsed = JSON.parse(cleaned) as Array<{
-    prompt: string;
-    choices: string[];
-    answerIndex: number;
-    expectedKana: string;
-    explanation: string;
-  }>;
-
-  return parsed.map((q, idx) => ({
-    id: `gemini-${Date.now()}-${idx}`,
+  return payload.questions.map((q, idx) => ({
+    id: `ai-${Date.now()}-${idx}`,
     category: focus === 'tense' ? 'tense' : 'vocab',
     mode: 'choice',
     prompt: `✨ [AI] ${q.prompt}`,
