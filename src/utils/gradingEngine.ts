@@ -76,21 +76,29 @@ export function pickHigherGrade(existing: TestGrade | undefined, incoming: TestG
  * 計算成個章節（Unit）嘅綜合印章評級：
  * - 普通章節：取 詞彙試 ＋ 時態試 ＋ Boss戰 三科平均
  * - 詞彙專攻章節：取 詞彙試 ＋ Boss戰 兩科平均
- * - 只有當該課所有必考項目都有評級時先會蓋上「章節綜合印章」
+ * - 必須「全部必考項目都已經通過（唔可以有未考或 F）」先會蓋上「單元總評」印章，否則保持 WIP！
  */
 export function calculateUnitAverageGrade(
   grades: { vocab?: TestGrade; tense?: TestGrade; boss?: TestGrade } | undefined,
-  isVocabOnly?: boolean
+  isVocabOnly?: boolean,
+  passed?: { vocab?: boolean; tense?: boolean; boss?: boolean }
 ): TestGrade | null {
   if (!grades) return null;
+
+  if (passed) {
+    const allPassed = isVocabOnly
+      ? Boolean(passed.vocab && passed.boss)
+      : Boolean(passed.vocab && passed.tense && passed.boss);
+    if (!allPassed) return null;
+  }
+
   const required = isVocabOnly
     ? [grades.vocab, grades.boss]
     : [grades.vocab, grades.tense, grades.boss];
 
-  if (required.some((g) => !g)) return null;
+  if (required.some((g) => !g || g === 'F')) return null;
   const validGrades = required as TestGrade[];
 
-  // If any required test is still F, average still reflects it
   const avg =
     validGrades.reduce((sum, g) => sum + GRADE_POINTS[g], 0) / validGrades.length;
 

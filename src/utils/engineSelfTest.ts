@@ -136,6 +136,7 @@ assertEqual(calculateUnitAverageGrade({ vocab: 'A+', tense: 'A+', boss: 'A+' }) 
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', tense: 'A', boss: 'B' }) ?? '', 'A', 'A+, A, B -> A');
 assertEqual(calculateUnitAverageGrade({ vocab: 'B', tense: 'B', boss: 'C' }) ?? '', 'B', 'B, B, C -> B');
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', boss: 'A+' }, true) ?? '', 'A+', 'vocab-only 2-test avg -> A+');
+assertEqual(calculateUnitAverageGrade({ vocab: 'A+', tense: 'A', boss: 'F' }) ?? 'WIP', 'WIP', '2 passed + 1 failed (F) -> must remain WIP');
 
 console.log(`✅ All ${tests.length + 6} engine tests passed!`);
 console.log(`✅ All 24 chapters balanced (${CHAPTER_VOCAB.length} unique words) & 200 tile/typing prompts verified leak-free!`);

@@ -209,7 +209,7 @@ export const LearningPath: React.FC = () => {
     const allCleared = progress.completedBossUnitIds.includes(ch.id);
     const passed = progress.chapterTestsPassed?.[ch.id] ?? {};
     const grades = progress.chapterTestGrades?.[ch.id];
-    const unitAvgGrade = calculateUnitAverageGrade(grades, ch.isVocabOnly);
+    const unitAvgGrade = calculateUnitAverageGrade(grades, ch.isVocabOnly, passed);
     const hasAnyProgress = Boolean(
       passed.vocab ||
         passed.tense ||
@@ -445,7 +445,11 @@ export const LearningPath: React.FC = () => {
   // =========================================================================
   const passed = progress.chapterTestsPassed?.[selectedChapter.id] ?? {};
   const chapterGrades = progress.chapterTestGrades?.[selectedChapter.id];
-  const unitOverallGrade = calculateUnitAverageGrade(chapterGrades, selectedChapter.isVocabOnly);
+  const unitOverallGrade = calculateUnitAverageGrade(
+    chapterGrades,
+    selectedChapter.isVocabOnly,
+    passed
+  );
   const allTestsDone = selectedChapter.isVocabOnly
     ? Boolean(passed.vocab && passed.boss)
     : Boolean(passed.vocab && passed.tense && passed.boss);
