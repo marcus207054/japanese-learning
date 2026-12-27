@@ -252,7 +252,11 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
       <div className="stationery-card p-6 sm:p-8 text-center space-y-5 max-w-xl mx-auto animate-pop">
         <div className="flex items-center justify-center gap-5">
           <div className="text-5xl sm:text-6xl">{battleState === 'won' ? '🏆' : '😵'}</div>
-          <GradeStamp grade={finalGrade} size="xl" />
+          <GradeStamp
+            grade={finalGrade}
+            size="xl"
+            styleVariant={testKind === 'ai' ? 'ai' : 'classic'}
+          />
         </div>
         <div className="space-y-1.5">
           <h2 className="text-xl sm:text-2xl font-display font-bold">

@@ -8,6 +8,7 @@ interface GradeStampProps {
   grade: StampValue;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'badge' | 'overlay';
+  styleVariant?: 'classic' | 'ai';
   caption?: string;
   className?: string;
 }
@@ -48,7 +49,32 @@ function buildScallopedPath(cx: number, cy: number, baseR: number, amp: number, 
   return `${pts.join(' ')} Z`;
 }
 
+const AI_INK_COLOR_CLASS: Record<StampValue, string> = {
+  'A+': 'text-fuchsia-600 dark:text-fuchsia-400',
+  A: 'text-purple-600 dark:text-purple-400',
+  B: 'text-sky-600 dark:text-sky-400',
+  C: 'text-cyan-600 dark:text-cyan-400',
+  F: 'text-rose-600 dark:text-rose-400',
+  WIP: 'text-purple-500 dark:text-purple-300',
+  PENDING: 'text-purple-700/70 dark:text-purple-300/60',
+};
+
 const OUTER_SCALLOP = buildScallopedPath(110, 110, 99, 5.2, 18);
+
+function buildOctagonPath(cx: number, cy: number, r: number, rotateDeg = 22.5): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const theta = ((i * 45 + rotateDeg) * Math.PI) / 180;
+    const x = cx + r * Math.cos(theta);
+    const y = cy + r * Math.sin(theta);
+    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return `${pts.join(' ')} Z`;
+}
+
+const AI_OUTER_OCTAGON = buildOctagonPath(110, 110, 98, 22.5);
+const AI_INNER_OCTAGON = buildOctagonPath(110, 110, 84, 22.5);
+const AI_CORE_OCTAGON = buildOctagonPath(110, 110, 56, 22.5);
 
 /**
  * 真實感做舊朱印／波浪邊評級印章（SVG）
@@ -60,6 +86,7 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
   grade,
   size = 'md',
   variant = 'badge',
+  styleVariant = 'classic',
   caption,
   className = '',
 }) => {
@@ -83,9 +110,16 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
     );
   }
 
-  const inkCls = INK_COLOR_CLASS[grade];
+  const inkCls = styleVariant === 'ai' ? AI_INK_COLOR_CLASS[grade] : INK_COLOR_CLASS[grade];
   const centerText = grade === 'PENDING' ? '?' : grade === 'WIP' ? 'WIP' : grade;
-  const arcText = grade === 'PENDING' ? 'PENDING' : grade === 'WIP' ? 'PENDING' : 'GRADE';
+  const arcText =
+    styleVariant === 'ai'
+      ? isStatusStamp
+        ? 'AI PENDING'
+        : 'AI BONUS'
+      : isStatusStamp
+      ? 'PENDING'
+      : 'GRADE';
   const centerFontSize =
     grade === 'WIP' ? '40' : centerText.length > 1 ? '74' : '90';
   const centerLetterSpacing = grade === 'WIP' ? '2' : centerText.length > 1 ? '-4' : '0';
@@ -111,6 +145,88 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
           lg: 'w-32 h-32',
           xl: 'w-40 h-40',
         }[size];
+
+  if (styleVariant === 'ai') {
+    return (
+      <div
+        title={variant === 'badge' ? `${caption ? `${caption}：` : ''}AI ${grade}（${meta.label}）` : undefined}
+        aria-hidden={variant === 'overlay' ? true : undefined}
+        className={`${
+          variant === 'overlay'
+            ? `pointer-events-none select-none absolute z-0 ${overlayOpacityClass} rotate-6`
+            : 'relative inline-flex items-center justify-center select-none shrink-0 rotate-3 drop-shadow-sm'
+        } ${wrapperSizeClass} ${inkCls} ${className}`}
+      >
+        <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible">
+          <g fill="currentColor" stroke="currentColor">
+            {/* Outer geometric octagon frame */}
+            <path d={AI_OUTER_OCTAGON} fill="none" strokeWidth="6" strokeLinejoin="round" />
+            {/* Inner dashed tech octagon */}
+            <path
+              d={AI_INNER_OCTAGON}
+              fill="none"
+              strokeWidth="2.2"
+              strokeDasharray="7 5"
+              strokeLinejoin="round"
+            />
+            {/* Center crisp octagon */}
+            <path d={AI_CORE_OCTAGON} fill="none" strokeWidth="3" strokeLinejoin="round" />
+
+            {/* Sparkle accents at left & right */}
+            <text x="31" y="114" textAnchor="middle" dominantBaseline="central" stroke="none" fontSize="15">
+              ✦
+            </text>
+            <text x="189" y="114" textAnchor="middle" dominantBaseline="central" stroke="none" fontSize="15">
+              ✦
+            </text>
+
+            {/* Top & Bottom AI Banner Text */}
+            <text
+              x="110"
+              y="43"
+              textAnchor="middle"
+              dominantBaseline="central"
+              stroke="none"
+              fontSize="14"
+              fontWeight="900"
+              letterSpacing="3.5"
+              fontFamily="system-ui, -apple-system, sans-serif"
+            >
+              ✦ {arcText} ✦
+            </text>
+            <text
+              x="110"
+              y="177"
+              textAnchor="middle"
+              dominantBaseline="central"
+              stroke="none"
+              fontSize="14"
+              fontWeight="900"
+              letterSpacing="3.5"
+              fontFamily="system-ui, -apple-system, sans-serif"
+            >
+              ✦ {arcText} ✦
+            </text>
+
+            {/* Bold Geometric Center Grade */}
+            <text
+              x="110"
+              y="112"
+              textAnchor="middle"
+              dominantBaseline="central"
+              stroke="none"
+              fontSize={grade === 'WIP' ? '38' : centerText.length > 1 ? '68' : '84'}
+              fontWeight="900"
+              letterSpacing={grade === 'WIP' ? '2' : centerText.length > 1 ? '-3' : '0'}
+              fontFamily="system-ui, -apple-system, sans-serif"
+            >
+              {centerText}
+            </text>
+          </g>
+        </svg>
+      </div>
+    );
+  }
 
   return (
     <div

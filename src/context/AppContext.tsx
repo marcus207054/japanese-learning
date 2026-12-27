@@ -180,6 +180,8 @@ interface AppContextValue {
   completeUnitBoss: (unitId: string) => void;
   recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai', grade?: TestGrade) => boolean;
   recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
+  clearChapterTestRecord: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
+  clearAllMistakes: () => void;
   unlockUnit: (unitId: string) => void;
   addMistake: (mistake: Omit<MistakeItem, 'wrongCount' | 'clearedCount' | 'updatedAt'>) => void;
   resolveMistake: (mistakeId: string, correct: boolean) => void;
@@ -477,6 +479,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const clearChapterTestRecord = (
+    chapterId: string,
+    testKind: 'vocab' | 'tense' | 'boss' | 'ai'
+  ) => {
+    mutate((prev) => {
+      const nextPassed = { ...(prev.chapterTestsPassed?.[chapterId] ?? {}) };
+      delete nextPassed[testKind];
+      const nextGrades = { ...(prev.chapterTestGrades?.[chapterId] ?? {}) };
+      delete nextGrades[testKind];
+
+      const ch = CHAPTERS.find((c) => c.id === chapterId);
+      const stillAllPassed = ch?.isVocabOnly
+        ? Boolean(nextPassed.vocab && nextPassed.boss)
+        : Boolean(nextPassed.vocab && nextPassed.tense && nextPassed.boss);
+
+      return {
+        ...prev,
+        completedBossUnitIds: stillAllPassed
+          ? prev.completedBossUnitIds
+          : prev.completedBossUnitIds.filter((id) => id !== chapterId),
+        chapterTestsPassed: {
+          ...(prev.chapterTestsPassed ?? {}),
+          [chapterId]: nextPassed,
+        },
+        chapterTestGrades: {
+          ...(prev.chapterTestGrades ?? {}),
+          [chapterId]: nextGrades,
+        },
+      };
+    });
+  };
+
+  const clearAllMistakes = () => {
+    mutate((prev) => ({
+      ...prev,
+      mistakeBank: {},
+    }));
+  };
+
   const unlockUnit = (unitId: string) => {
     mutate((prev) => ({
       ...prev,
@@ -593,6 +634,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completeUnitBoss,
         recordChapterTestPass,
         recordChapterTestFail,
+        clearChapterTestRecord,
+        clearAllMistakes,
         unlockUnit,
         addMistake,
         resolveMistake,

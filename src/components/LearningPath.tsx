@@ -943,6 +943,7 @@ export const LearningPath: React.FC = () => {
                   (getSavedChapterTest(selectedChapter.id, 'ai')?.idx ? 'WIP' : 'PENDING')
                 }
                 variant="overlay"
+                styleVariant="ai"
                 size="lg"
               />
               <div className="relative z-10 space-y-1.5">

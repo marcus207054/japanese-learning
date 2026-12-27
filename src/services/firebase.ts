@@ -78,5 +78,5 @@ export async function loadCloudProgress(uid: string): Promise<UserProgress | nul
 export async function saveCloudProgress(uid: string, progress: UserProgress): Promise<void> {
   if (!db) return;
   const ref = doc(db, 'users', uid);
-  await setDoc(ref, progress, { merge: true });
+  await setDoc(ref, progress);
 }
