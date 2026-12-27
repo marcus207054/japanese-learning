@@ -103,18 +103,22 @@ export async function generateGeminiChapterQuestions(options: {
         ? q.answerIndex
         : 0;
     const ansText = safeChoices[safeIdx] || '';
+    const uniqueAiId = `ai-q-${chapterOrder}-${Date.now()}-${idx}`;
     return {
-      id: `ai-${Date.now()}-${idx}`,
-      category: focus === 'tense' ? 'tense' : 'vocab',
+      id: uniqueAiId,
+      category: 'tense',
       mode: 'choice',
       prompt: `✨ [AI] ${q.prompt}`,
       hintText: q.hintText?.trim() ? q.hintText.trim() : undefined,
       choices: safeChoices,
       answerIndex: safeIdx,
       expectedKana: q.expectedKana || ansText,
+      expectedKanji: ansText,
       audioText: q.expectedKana || ansText,
       explanation: q.explanation || '請參考本課文法重點。',
-      vocabId: pool.currentChapterVocab[0]?.id ?? 'ai',
+      vocabId: uniqueAiId,
+      conceptId: `ai-ch${chapterOrder}`,
+      conceptLabel: `第 ${chapterOrder} 課 AI 情景題`,
     };
   });
 }

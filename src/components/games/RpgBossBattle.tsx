@@ -156,7 +156,9 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
 
   const resolveTurn = (correct: boolean, userAns?: string) => {
     if (!q || turnResult) return;
-    recordSRSReview(q.vocabId, correct);
+    if (!q.vocabId.startsWith('ai-')) {
+      recordSRSReview(q.vocabId, correct);
+    }
 
     if (correct) {
       const nextCombo = combo + 1;

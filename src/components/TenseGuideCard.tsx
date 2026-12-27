@@ -6,11 +6,42 @@ import { DETAILED_TENSE_GUIDES } from '../data/tenseGuides';
 interface TenseGuideCardProps {
   formKey: ConjugationFormKey;
   compact?: boolean;
+  /** 若傳入 chapterOrder，會自動隱藏該課尚未教到嘅詞性（例如第 1–3 課唔會提早出現形容詞變化或 N4 敬語例外） */
+  chapterOrder?: number;
 }
 
-export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({ formKey, compact = false }) => {
+export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({
+  formKey,
+  compact = false,
+  chapterOrder,
+}) => {
   const guide = DETAILED_TENSE_GUIDES[formKey];
   if (!guide) return null;
+
+  const visibleGroups = guide.groups.filter((grp) => {
+    if (!chapterOrder) return true;
+    const isIAdjGroup = grp.groupName.includes('い形容詞');
+    const isNaAdjGroup = grp.groupName.includes('な形容詞');
+    if (isIAdjGroup && isNaAdjGroup) {
+      // Combined adjective box: only show from Ch 4+ (and still note na-adj is Ch 5)
+      return chapterOrder >= 4;
+    }
+    if (isIAdjGroup && chapterOrder < 4) return false;
+    if (isNaAdjGroup && chapterOrder < 5) return false;
+    return true;
+  });
+
+  const visibleExceptions = guide.exceptions.filter((ex) => {
+    if (!chapterOrder) return true;
+    if (ex.includes('いい') && chapterOrder < 4) return false;
+    if (ex.includes('いらっしゃる') && chapterOrder < 24) return false;
+    return true;
+  });
+
+  const hiddenAdjNotice =
+    chapterOrder !== undefined &&
+    chapterOrder < 4 &&
+    guide.groups.length > visibleGroups.length;
 
   return (
     <div className={`stationery-card ${compact ? 'p-4' : 'p-6'} space-y-4`}>
@@ -43,7 +74,7 @@ export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({ formKey, compact
 
       {/* Different Verb / Adjective Groups Step-by-Step */}
       <div className="space-y-3">
-        {guide.groups.map((grp, gIdx) => (
+        {visibleGroups.map((grp, gIdx) => (
           <div
             key={gIdx}
             className="p-4 rounded-2xl bg-washi-50 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 space-y-2.5"
@@ -94,13 +125,20 @@ export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({ formKey, compact
         ))}
       </div>
 
+      {/* Notice when adjective rules are deferred to Units 4–5 */}
+      {hiddenAdjNotice && (
+        <div className="p-2.5 rounded-xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 text-[11px] opacity-75">
+          📌 本課專注掌握<strong>動詞</strong>變化；<strong>い形容詞／な形容詞</strong>嘅分辨同變化會喺第 4–5 課專門詳細教授與測驗！
+        </div>
+      )}
+
       {/* Exceptions Callout */}
-      {guide.exceptions.length > 0 && (
+      {visibleExceptions.length > 0 && (
         <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1 text-xs text-amber-900 dark:text-amber-200">
           <div className="font-bold flex items-center gap-1.5">
             <AlertTriangle size={14} className="shrink-0" /> 必記例外與小心位：
           </div>
-          {guide.exceptions.map((ex, i) => (
+          {visibleExceptions.map((ex, i) => (
             <div key={i} className="pl-5">
               • {ex}
             </div>

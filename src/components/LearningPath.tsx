@@ -631,10 +631,12 @@ export const LearningPath: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-display font-bold text-vermilion-500">
                 <Sparkles size={16} />
-                本課新解鎖時態・詳細變形步驟教學（五段／一段／不規則／形容詞）
+                {selectedChapter.order < 4
+                  ? '本課新解鎖時態・詳細變形步驟教學（五段／一段／不規則動詞）'
+                  : '本課新解鎖時態・詳細變形步驟教學（五段／一段／不規則／形容詞）'}
               </div>
               {selectedChapter.newForms.map((f) => (
-                <TenseGuideCard key={f} formKey={f} />
+                <TenseGuideCard key={f} formKey={f} chapterOrder={selectedChapter.order} />
               ))}
             </div>
           )}
@@ -664,7 +666,12 @@ export const LearningPath: React.FC = () => {
                     {cumulativePool.allAllowedForms
                       .filter((f) => !selectedChapter.newForms.includes(f))
                       .map((f) => (
-                        <TenseGuideCard key={`prev-${f}`} formKey={f} compact />
+                        <TenseGuideCard
+                          key={`prev-${f}`}
+                          formKey={f}
+                          compact
+                          chapterOrder={selectedChapter.order}
+                        />
                       ))}
                   </div>
                 )}
