@@ -16,18 +16,14 @@ import {
   LogOut,
   Menu,
   Moon,
-  RotateCcw,
   ShieldAlert,
   Sparkles,
   Sun,
   Swords,
-  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { AppView } from '../types';
-import { CHAPTERS } from '../data/chapters';
-import { clearSavedChapterTest } from '../utils/testSaveStore';
 import { useApp } from '../context/AppContext';
 
 interface NavbarProps {
@@ -46,13 +42,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
     loginWithGoogle,
     logout,
     updatePreferences,
-    clearChapterTestRecord,
-    clearAllMistakes,
-    resetAllProgress,
   } = useApp();
 
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<'dojo' | 'bank' | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
@@ -447,11 +439,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
       {/* Account & Cloud Sync Modal */}
       {showAuthModal && (
         <div className="fixed inset-0 z-50 bg-ink-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="stationery-card max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 relative animate-pop space-y-5">
+          <div className="stationery-card max-w-md w-full p-6 relative animate-pop space-y-4">
             <button
               onClick={() => {
                 setShowAuthModal(false);
-                setConfirmReset(false);
                 clearAuthError();
               }}
               className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-washi-100 dark:hover:bg-ink-700"
@@ -461,7 +452,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
 
             <h3 className="text-lg font-bold flex items-center gap-2">
               {user ? <Cloud className="text-matcha-500" size={20} /> : <CloudOff className="text-amber-500" size={20} />}
-              帳號同步與紀錄管理
+              Google 帳號與雲端同步
             </h3>
 
             {user ? (
@@ -473,17 +464,35 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                     Cloud Firestore 狀態：{syncStatus === 'syncing' ? '同步緊...' : syncStatus === 'synced' ? '已跨裝置同步' : '已連線'}
                   </div>
                 </div>
-                <button
-                  onClick={logout}
-                  className="w-full py-2 px-4 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-semibold text-xs flex items-center justify-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                >
-                  <LogOut size={15} />
-                  登出（切換返訪客本地儲存）
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(progress, null, 2)], {
+                        type: 'application/json',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `kotoba-dojo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-washi-200 dark:border-ink-700 font-semibold text-xs flex items-center justify-center gap-1.5 hover:border-indigojp-500"
+                  >
+                    <Download size={14} /> 備份 JSON
+                  </button>
+                  <button
+                    onClick={logout}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                  >
+                    <LogOut size={14} /> 登出帳號
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-ink-700 dark:text-washi-300">
+              <div className="space-y-4">
+                <p className="text-sm text-ink-700 dark:text-washi-300">
                   你而家用緊 <strong>訪客模式（Local Storage）</strong>。登入 Google 帳號即可跨手機與電腦即時同步所有印章、XP、錯題庫同學習進度。
                 </p>
 
@@ -496,7 +505,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 {isFirebaseConfigured && (
                   <button
                     onClick={loginWithGoogle}
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigojp-500 hover:bg-indigojp-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-arcade"
+                    className="w-full py-3 px-4 rounded-xl bg-indigojp-500 hover:bg-indigojp-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-arcade"
                   >
                     <LogIn size={16} />
                     用 Google 帳號登入（跨裝置同步）
@@ -504,131 +513,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 )}
               </div>
             )}
-
-            {/* Record & Cloud Data Manager */}
-            <div className="pt-4 border-t border-washi-200 dark:border-ink-700 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-bold">🗂️ 學習紀錄管理（刪除後即時同步雲端）</h4>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const blob = new Blob([JSON.stringify(progress, null, 2)], {
-                      type: 'application/json',
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `kotoba-dojo-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                  className="px-2.5 py-1 rounded-lg border border-washi-200 dark:border-ink-700 text-[11px] font-bold inline-flex items-center gap-1 hover:border-indigojp-500"
-                >
-                  <Download size={12} /> 備份 JSON
-                </button>
-              </div>
-
-              {/* Per-chapter individual test record remover */}
-              {(() => {
-                const recordedChapters = CHAPTERS.filter((ch) => {
-                  const p = progress.chapterTestsPassed?.[ch.id];
-                  const g = progress.chapterTestGrades?.[ch.id];
-                  return Boolean(
-                    p?.vocab || p?.tense || p?.boss || p?.ai || g?.vocab || g?.tense || g?.boss || g?.ai
-                  );
-                });
-
-                if (recordedChapters.length === 0) {
-                  return (
-                    <div className="p-3 rounded-xl bg-washi-50 dark:bg-ink-900 text-xs opacity-65 text-center">
-                      暫時未有任何章節測驗紀錄。
-                    </div>
-                  );
-                }
-
-                const kindLabels: Array<{ key: 'vocab' | 'tense' | 'boss' | 'ai'; label: string }> = [
-                  { key: 'vocab', label: '詞彙試' },
-                  { key: 'tense', label: '時態試' },
-                  { key: 'boss', label: 'Boss戰' },
-                  { key: 'ai', label: 'AI挑戰' },
-                ];
-
-                return (
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                    {recordedChapters.map((ch) => {
-                      const p = progress.chapterTestsPassed?.[ch.id] ?? {};
-                      const g = progress.chapterTestGrades?.[ch.id] ?? {};
-                      return (
-                        <div
-                          key={ch.id}
-                          className="p-2.5 rounded-xl bg-washi-50 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 space-y-1.5"
-                        >
-                          <div className="text-xs font-bold">
-                            第 {ch.order} 課：{ch.title}
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {kindLabels.map(({ key, label }) => {
-                              if (!p[key] && !g[key]) return null;
-                              return (
-                                <button
-                                  key={key}
-                                  type="button"
-                                  onClick={() => {
-                                    clearChapterTestRecord(ch.id, key);
-                                    clearSavedChapterTest(ch.id, key);
-                                  }}
-                                  title={`點擊清除第 ${ch.order} 課「${label}」嘅過關同印章紀錄`}
-                                  className="px-2 py-1 rounded-lg bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 hover:border-rose-500 hover:text-rose-500 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
-                                >
-                                  <span>
-                                    {label} {g[key] ? `(${g[key]})` : '✓'}
-                                  </span>
-                                  <X size={11} />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-
-              {/* Quick Bulk Actions */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                {mistakeCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearAllMistakes}
-                    className="flex-1 py-2 px-3 rounded-xl border border-amber-400/60 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-amber-500/20"
-                  >
-                    <Trash2 size={13} /> 清空錯題庫 ({mistakeCount})
-                  </button>
-                )}
-
-                {!confirmReset ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="flex-1 py-2 px-3 rounded-xl border border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-rose-500/20"
-                  >
-                    <RotateCcw size={13} /> 重設全部進度
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetAllProgress();
-                      setConfirmReset(false);
-                    }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Trash2 size={13} /> 確認徹底清空所有紀錄！
-                  </button>
-                )}
-              </div>
-            </div>
           </div>
         </div>
       )}
