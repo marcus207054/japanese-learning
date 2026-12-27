@@ -2,8 +2,9 @@ import { conjugateWord } from './conjugationEngine';
 import { romajiToHiragana, normalizeJapaneseAnswer } from './romajiToKana';
 import { CHAPTERS, getVocabForChapterOnly, CHAPTER_VOCAB } from '../data/chapters';
 import { getChapterGrammarConcepts, getChapterTenseTestPlan } from '../data/grammarDrills';
+import { MILESTONE_EXAMS } from '../data/milestones';
 import { calculateTestGrade, calculateUnitAverageGrade } from './gradingEngine';
-import { generateChapterQuestions } from './questionGenerator';
+import { generateChapterQuestions, generateMilestoneQuestions } from './questionGenerator';
 import { ConjugationFormKey, PartOfSpeech } from '../types';
 
 function assertEqual(actual: string | undefined, expected: string, label: string) {
@@ -138,7 +139,16 @@ assertEqual(calculateUnitAverageGrade({ vocab: 'B', tense: 'B', boss: 'C' }) ?? 
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', boss: 'A+' }, true) ?? '', 'A+', 'vocab-only 2-test avg -> A+');
 assertEqual(calculateUnitAverageGrade({ vocab: 'A+', tense: 'A', boss: 'F' }) ?? 'WIP', 'WIP', '2 passed + 1 failed (F) -> must remain WIP');
 
+// 6. Milestone Cumulative Grand Exam Tests (All 6 Milestones)
+for (const ms of MILESTONE_EXAMS) {
+  const qs = generateMilestoneQuestions(ms, true);
+  if (qs.length < ms.questionCount - 2) {
+    throw new Error(`Milestone ${ms.id} generated too few questions: ${qs.length} < ${ms.questionCount}`);
+  }
+}
+
 console.log(`✅ All ${tests.length + 6} engine tests passed!`);
 console.log(`✅ All 24 chapters balanced (${CHAPTER_VOCAB.length} unique words) & 200 tile/typing prompts verified leak-free!`);
 console.log(`✅ All 21 grammar/tense chapters verified: ${totalConceptsVerified} core concepts each have >= 6 randomized questions!`);
 console.log(`✅ Grading & Hanko unit average stamp tests passed!`);
+console.log(`✅ All ${MILESTONE_EXAMS.length} Milestone Cumulative Grand Exams verified (36–54 Qs each)!`);

@@ -3,7 +3,7 @@ import { DynamicQuestion, PracticeFocus } from './questionGenerator';
 const CHAPTER_TEST_SAVE_KEY = 'kotoba_dojo_saved_chapter_tests_v1';
 const JLPT_SAVE_KEY = 'kotoba_dojo_saved_jlpt_v1';
 
-export type ChapterTestKind = 'vocab' | 'tense' | 'boss' | 'ai';
+export type ChapterTestKind = 'vocab' | 'tense' | 'boss' | 'ai' | 'milestone';
 
 export interface SavedChapterTest {
   saveKey: string; // `${chapterId}::${testKind}`

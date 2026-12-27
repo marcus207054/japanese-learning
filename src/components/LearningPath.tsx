@@ -23,8 +23,13 @@ import {
   getVocabForChapterOnly,
 } from '../data/chapters';
 import { getChapterTenseTestPlan } from '../data/grammarDrills';
+import { MILESTONE_EXAMS, MilestoneExamDef } from '../data/milestones';
 import { FORM_META_MAP, posBadgeLabel } from '../utils/conjugationEngine';
-import { DynamicQuestion, PracticeFocus } from '../utils/questionGenerator';
+import {
+  DynamicQuestion,
+  generateMilestoneQuestions,
+  PracticeFocus,
+} from '../utils/questionGenerator';
 import { generateGeminiChapterQuestions, isGeminiConfigured } from '../services/gemini';
 import { useApp } from '../context/AppContext';
 import { AudioButton } from './AudioButton';
@@ -56,6 +61,7 @@ export const LearningPath: React.FC = () => {
     completeUnitLesson,
     recordChapterTestPass,
     recordChapterTestFail,
+    recordMilestoneGrade,
     unlockUnit,
   } = useApp();
 
@@ -74,6 +80,7 @@ export const LearningPath: React.FC = () => {
     isPlacementSkip: boolean;
     customQuestions?: DynamicQuestion[];
     resumeSnapshot?: SavedChapterTest | null;
+    milestone?: MilestoneExamDef;
   } | null>(null);
 
   const [resumePrompt, setResumePrompt] = useState<{
@@ -82,7 +89,37 @@ export const LearningPath: React.FC = () => {
     focus: PracticeFocus;
     isPlacementSkip: boolean;
     snapshot: SavedChapterTest;
+    milestone?: MilestoneExamDef;
   } | null>(null);
+
+  const requestStartMilestone = (ms: MilestoneExamDef) => {
+    const anchorChapter =
+      CHAPTERS.find((c) => c.order === ms.toChapterOrder) ?? CHAPTERS[0];
+    const saved = getSavedChapterTest(ms.id, 'milestone');
+    if (saved && saved.idx > 0 && saved.idx < saved.questions.length) {
+      setResumePrompt({
+        chapter: anchorChapter,
+        testKind: 'milestone',
+        focus: 'mixed',
+        isPlacementSkip: false,
+        snapshot: saved,
+        milestone: ms,
+      });
+      return;
+    }
+    clearSavedChapterTest(ms.id, 'milestone');
+    const qs = generateMilestoneQuestions(ms, progress.preferences.includeListening !== false);
+    setSelectedChapter(anchorChapter);
+    setActiveBattle({
+      testKind: 'milestone',
+      focus: 'mixed',
+      isPlacementSkip: false,
+      customQuestions: qs,
+      resumeSnapshot: null,
+      milestone: ms,
+    });
+    pushPathStep(anchorChapter.id, 'test', true, false);
+  };
 
   const requestStartTest = (
     chapter: ChapterDefinition,
@@ -347,12 +384,89 @@ export const LearningPath: React.FC = () => {
     );
   };
 
+  const renderMilestoneBanner = (ms: MilestoneExamDef) => {
+    const anchorCh = CHAPTERS.find((c) => c.order === ms.afterChapterOrder);
+    const nextCh = CHAPTERS.find((c) => c.order === ms.afterChapterOrder + 1);
+    const unlocked = Boolean(
+      (anchorCh && progress.completedBossUnitIds.includes(anchorCh.id)) ||
+        (nextCh && progress.unlockedUnitIds.includes(nextCh.id))
+    );
+    const grade = progress.milestoneGrades?.[ms.id];
+    const saved = getSavedChapterTest(ms.id, 'milestone');
+    const stampValue = grade ?? (unlocked ? (saved?.idx ? 'WIP' : 'PENDING') : null);
+
+    return (
+      <div
+        key={ms.id}
+        className={`relative overflow-hidden stationery-card p-5 sm:p-6 border-2 transition-all ${
+          unlocked
+            ? 'border-amber-500/50 bg-gradient-to-r from-amber-500/[0.06] via-white to-vermilion-500/[0.05] dark:from-amber-500/[0.1] dark:via-ink-800 dark:to-vermilion-500/[0.08]'
+            : 'border-dashed border-washi-300 dark:border-ink-700 opacity-75'
+        }`}
+      >
+        {stampValue && <GradeStamp grade={stampValue} variant="overlay" size="lg" />}
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div
+              className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${ms.color} text-white flex items-center justify-center text-2xl sm:text-3xl shadow-md shrink-0`}
+            >
+              {ms.bossEmoji}
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                  🏆 階段綜合大考 {ms.order}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-ink-900/10 dark:bg-washi-50/10">
+                  {ms.badge}
+                </span>
+                {grade && grade !== 'F' && (
+                  <span className="text-matcha-600 dark:text-matcha-400">✓ 已通過 ({grade})</span>
+                )}
+              </div>
+              <h3 className="font-display font-bold text-base sm:text-lg leading-snug">
+                {ms.title}
+              </h3>
+              <p className="text-xs opacity-80 leading-relaxed">{ms.subtitle}</p>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            {unlocked ? (
+              <button
+                onClick={() => requestStartMilestone(ms)}
+                className="w-full md:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-vermilion-500 hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-arcade inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Crown size={16} />
+                {saved?.idx
+                  ? `繼續 / 重開大考 (${saved.idx}/${saved.questions.length})`
+                  : grade && grade !== 'F'
+                  ? '再戰階段大考（挑戰更高印章）'
+                  : `開始階段綜合大考（${ms.questionCount}題）`}
+              </button>
+            ) : (
+              <div className="px-4 py-2.5 rounded-xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 text-xs font-bold opacity-70 inline-flex items-center gap-1.5">
+                <Lock size={14} /> 完成第 {ms.afterChapterOrder} 課自動解鎖
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // =========================================================================
-  // 24-CHAPTER ROADMAP VIEW (N5 & N4 DIVIDED SECTIONS)
+  // 24-CHAPTER ROADMAP VIEW (N5 & N4 WITH NATURAL MILESTONE GRAND EXAMS)
   // =========================================================================
   if (!selectedChapter) {
-    const n5Chapters = CHAPTERS.filter((c) => c.level === 'N5');
-    const n4Chapters = CHAPTERS.filter((c) => c.level === 'N4');
+    const n5Block1 = CHAPTERS.filter((c) => c.order >= 1 && c.order <= 5);
+    const n5Block2 = CHAPTERS.filter((c) => c.order >= 6 && c.order <= 9);
+    const n5Block3 = CHAPTERS.filter((c) => c.order >= 10 && c.order <= 12);
+
+    const n4Block1 = CHAPTERS.filter((c) => c.order >= 13 && c.order <= 16);
+    const n4Block2 = CHAPTERS.filter((c) => c.order >= 17 && c.order <= 21);
+    const n4Block3 = CHAPTERS.filter((c) => c.order >= 22 && c.order <= 24);
 
     return (
       <div className="space-y-8 animate-pop">
@@ -363,10 +477,10 @@ export const LearningPath: React.FC = () => {
               24 課黃金節奏學習路線（50音 → JLPT N4）
             </h1>
             <p className="text-sm text-ink-700/80 dark:text-washi-300/80 mt-1">
-              N5（12 課）＋ N4（12 課）共收錄 <strong>~1,500 個精選詞彙</strong>，每課均勻分配 55–70 詞，並穿插 3 課 <strong>📚 詞彙專攻</strong> 喘息單元。<strong>必須通過本課全部測驗</strong>先會解鎖下一課（或打跳級解鎖試）！
+              N5（12 課）＋ N4（12 課）共收錄 <strong>~1,500 個精選詞彙</strong>，穿插 3 課 <strong>📚 詞彙專攻</strong> 喘息單元及 <strong>6 場階段綜合大考（36–54 題）</strong>，幫你反覆鞏固跨章節記憶！
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs font-bold shrink-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold shrink-0">
             <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
               第 1–12 課：JLPT N5
             </span>
@@ -376,33 +490,127 @@ export const LearningPath: React.FC = () => {
           </div>
         </div>
 
-        {/* N5 Section */}
-        <section className="space-y-3">
+        {/* N5 Section with 3 Natural Milestones */}
+        <section className="space-y-5">
           <div className="flex items-center gap-3">
             <span className="px-3 py-1 rounded-xl bg-emerald-600 text-white font-display font-bold text-sm">
               JLPT N5 階段（第 1–12 課）
             </span>
             <div className="h-px flex-1 bg-washi-200 dark:bg-ink-700" />
-            <span className="text-xs font-bold opacity-70">~750 詞 · 10 種核心時態</span>
+            <span className="text-xs font-bold opacity-70">~750 詞 · 10 種核心時態 · 3 場階段大考</span>
           </div>
+
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {n5Chapters.map(renderChapterCard)}
+            {n5Block1.map(renderChapterCard)}
           </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[0])}
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {n5Block2.map(renderChapterCard)}
+          </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[1])}
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {n5Block3.map(renderChapterCard)}
+          </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[2])}
         </section>
 
-        {/* N4 Section */}
-        <section className="space-y-3">
+        {/* N4 Section with 3 Natural Milestones */}
+        <section className="space-y-5">
           <div className="flex items-center gap-3">
             <span className="px-3 py-1 rounded-xl bg-violet-600 text-white font-display font-bold text-sm">
               JLPT N4 階段（第 13–24 課）
             </span>
             <div className="h-px flex-1 bg-washi-200 dark:bg-ink-700" />
-            <span className="text-xs font-bold opacity-70">~750 詞 · 進階 12 種時態與敬語</span>
+            <span className="text-xs font-bold opacity-70">~750 詞 · 進階 12 種時態與敬語 · 3 場階段大考</span>
           </div>
+
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {n4Chapters.map(renderChapterCard)}
+            {n4Block1.map(renderChapterCard)}
           </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[3])}
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {n4Block2.map(renderChapterCard)}
+          </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[4])}
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {n4Block3.map(renderChapterCard)}
+          </div>
+          {renderMilestoneBanner(MILESTONE_EXAMS[5])}
         </section>
+
+        {/* Continue / Restart Saved Milestone Exam Modal (when launched from Roadmap) */}
+        {resumePrompt && resumePrompt.milestone && (
+          <div className="fixed inset-0 z-50 bg-ink-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="stationery-card max-w-md w-full p-6 space-y-4 animate-pop">
+              <h3 className="text-lg font-display font-bold">
+                📌 發現未完成嘅階段大考紀錄！
+              </h3>
+              <p className="text-sm opacity-85">
+                你上次喺 <strong>{resumePrompt.milestone.title}</strong> 做到第{' '}
+                <strong>
+                  {resumePrompt.snapshot.idx} / {resumePrompt.snapshot.questions.length} 回合
+                </strong>
+                （答啱 {resumePrompt.snapshot.correctCount} 題 · 剩餘血量{' '}
+                {resumePrompt.snapshot.playerHp} 滴）。請問想繼續上次進度，定係重新開始？
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button
+                  onClick={() => {
+                    const p = resumePrompt;
+                    setResumePrompt(null);
+                    setSelectedChapter(p.chapter);
+                    setActiveBattle({
+                      testKind: 'milestone',
+                      focus: 'mixed',
+                      isPlacementSkip: false,
+                      resumeSnapshot: p.snapshot,
+                      milestone: p.milestone,
+                    });
+                    pushPathStep(p.chapter.id, 'test', true, false);
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-vermilion-500 hover:bg-vermilion-600 text-white font-bold text-sm shadow-arcade"
+                >
+                  ▶ 繼續上次進度
+                </button>
+                <button
+                  onClick={() => {
+                    const p = resumePrompt;
+                    const ms = p.milestone!;
+                    clearSavedChapterTest(ms.id, 'milestone');
+                    setResumePrompt(null);
+                    const qs = generateMilestoneQuestions(
+                      ms,
+                      progress.preferences.includeListening !== false
+                    );
+                    setSelectedChapter(p.chapter);
+                    setActiveBattle({
+                      testKind: 'milestone',
+                      focus: 'mixed',
+                      isPlacementSkip: false,
+                      customQuestions: qs,
+                      resumeSnapshot: null,
+                      milestone: ms,
+                    });
+                    pushPathStep(p.chapter.id, 'test', true, false);
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-xl border border-washi-300 dark:border-ink-700 font-bold text-sm hover:border-vermilion-500"
+                >
+                  ↻ 重新開始
+                </button>
+              </div>
+              <button
+                onClick={() => setResumePrompt(null)}
+                className="w-full py-1.5 text-xs font-bold opacity-60 hover:opacity-100"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -426,19 +634,35 @@ export const LearningPath: React.FC = () => {
           customQuestions={activeBattle.customQuestions}
           resumeSnapshot={activeBattle.resumeSnapshot}
           isPlacementSkip={activeBattle.isPlacementSkip}
+          saveIdOverride={activeBattle.milestone?.id}
+          titleOverride={activeBattle.milestone?.title}
+          bossNameOverride={activeBattle.milestone?.bossName}
+          bossEmojiOverride={activeBattle.milestone?.bossEmoji}
+          maxHeartsOverride={activeBattle.milestone?.maxHearts}
           onWin={(grade) => {
-            if (activeBattle.isPlacementSkip) {
+            if (activeBattle.milestone) {
+              recordMilestoneGrade(activeBattle.milestone.id, grade, true);
+            } else if (activeBattle.isPlacementSkip) {
               unlockUnit(selectedChapter.id);
-            } else {
+            } else if (activeBattle.testKind !== 'milestone') {
               recordChapterTestPass(selectedChapter.id, activeBattle.testKind, grade);
             }
           }}
           onFail={() => {
-            if (!activeBattle.isPlacementSkip) {
+            if (activeBattle.milestone) {
+              recordMilestoneGrade(activeBattle.milestone.id, 'F', false);
+            } else if (!activeBattle.isPlacementSkip && activeBattle.testKind !== 'milestone') {
               recordChapterTestFail(selectedChapter.id, activeBattle.testKind);
             }
           }}
-          onExit={goBackStep}
+          onExit={() => {
+            if (activeBattle.milestone) {
+              setActiveBattle(null);
+              setSelectedChapter(null);
+            } else {
+              goBackStep();
+            }
+          }}
         />
       </div>
     );

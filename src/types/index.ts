@@ -236,6 +236,7 @@ export interface UserProgress {
   completedBossUnitIds: string[];
   chapterTestsPassed?: Record<string, { vocab?: boolean; tense?: boolean; boss?: boolean; ai?: boolean }>;
   chapterTestGrades?: Record<string, { vocab?: TestGrade; tense?: TestGrade; boss?: TestGrade; ai?: TestGrade }>;
+  milestoneGrades?: Record<string, TestGrade>;
   srsCards: Record<string, SRSCardState>;
   mistakeBank: Record<string, MistakeItem>;
   daily: DailyProgress;

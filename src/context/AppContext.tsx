@@ -182,6 +182,7 @@ interface AppContextValue {
   completeUnitBoss: (unitId: string) => void;
   recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai', grade?: TestGrade) => boolean;
   recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
+  recordMilestoneGrade: (milestoneId: string, grade: TestGrade, passed: boolean) => void;
   clearChapterTestRecord: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
   clearAllMistakes: () => void;
   unlockUnit: (unitId: string) => void;
@@ -505,6 +506,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const recordMilestoneGrade = (milestoneId: string, grade: TestGrade, passed: boolean) => {
+    mutate((prev) => {
+      const existing = prev.milestoneGrades?.[milestoneId];
+      const best = pickHigherGrade(existing, grade);
+      const firstPass = passed && (!existing || existing === 'F');
+      return {
+        ...prev,
+        xp: prev.xp + (passed ? (firstPass ? 120 : 30) : 0),
+        milestoneGrades: {
+          ...(prev.milestoneGrades ?? {}),
+          [milestoneId]: best,
+        },
+        daily: {
+          ...prev.daily,
+          lessonsCompleted: prev.daily.lessonsCompleted + (firstPass ? 1 : 0),
+        },
+      };
+    });
+  };
+
   const clearChapterTestRecord = (
     chapterId: string,
     testKind: 'vocab' | 'tense' | 'boss' | 'ai'
@@ -661,6 +682,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completeUnitBoss,
         recordChapterTestPass,
         recordChapterTestFail,
+        recordMilestoneGrade,
         clearChapterTestRecord,
         clearAllMistakes,
         unlockUnit,

@@ -1,5 +1,6 @@
 import { ConjugationFormKey, PartOfSpeech, VocabItem } from '../types';
-import { getCumulativePool } from '../data/chapters';
+import { CHAPTERS, getCumulativePool, getVocabForChapterOnly } from '../data/chapters';
+import { MilestoneExamDef } from '../data/milestones';
 import {
   getChapterGrammarConcepts,
   getCumulativeGrammarDrills,
@@ -728,6 +729,148 @@ export function generateChapterQuestions(options: {
   recordSeenSignatures(historyBucket, emittedSigs);
   recordLastFormats(nextFormats);
   return shuffle(questions);
+}
+
+/**
+ * 階段綜合大考出題引擎（Milestone Cumulative Grand Exam）
+ * 均衡覆蓋整個階段範圍（fromChapterOrder..toChapterOrder）＋可選早期複習：
+ * - 約 40% 文法與助詞概念題（程式化句子＋靜態題庫混合，每課均有代表！）
+ * - 約 30% 動詞／形容詞活用題（涵蓋該階段全部已解鎖時態）
+ * - 約 30% 跨章節詞彙題（打字／讀音／廣東話意思／聽力隨機混排）
+ * 全部支援跨場次防重複，並完全隨機打亂順序！
+ */
+export function generateMilestoneQuestions(
+  milestone: MilestoneExamDef,
+  allowListening = true
+): DynamicQuestion[] {
+  const { id, fromChapterOrder, toChapterOrder, includeEarlierRefresher, questionCount } = milestone;
+  const pool = getCumulativePool(toChapterOrder);
+  const historyBucket = `milestone-${id}`;
+  const recentSigs = getRecentSignatures(historyBucket);
+  const lastFormats = getLastFormats();
+  const nextFormats: Record<string, string> = {};
+
+  const targetGrammarCount = Math.round(questionCount * 0.4);
+  const targetConjCount = Math.round(questionCount * 0.3);
+  const targetVocabCount = Math.max(1, questionCount - targetGrammarCount - targetConjCount);
+
+  const deck: DynamicQuestion[] = [];
+  const emittedSigs: string[] = [];
+  let seq = 0;
+
+  // 1. Grammar & Particle drills evenly distributed across all chapters in range
+  const rangeChapters = CHAPTERS.filter(
+    (c) => !c.isVocabOnly && c.order >= fromChapterOrder && c.order <= toChapterOrder
+  );
+  const earlierChapters = includeEarlierRefresher
+    ? CHAPTERS.filter((c) => !c.isVocabOnly && c.order < fromChapterOrder)
+    : [];
+
+  const grammarPools: Array<Array<GrammarDrillItem | ProceduralGrammarResult>> = [];
+  for (const ch of rangeChapters) {
+    const groups = getChapterGrammarConcepts(ch.order);
+    const chItems: Array<GrammarDrillItem | ProceduralGrammarResult> = [];
+    for (const g of groups) {
+      chItems.push(...generateProceduralGrammarDrills(ch.order, g.conceptId, g.label, 3));
+      chItems.push(...g.items);
+    }
+    if (chItems.length > 0) {
+      grammarPools.push(prioritizeFreshItems(chItems, (it) => `g:${it.prompt}`, recentSigs));
+    }
+  }
+  if (earlierChapters.length > 0) {
+    const earlierItems = earlierChapters.flatMap((c) =>
+      getChapterGrammarConcepts(c.order).flatMap((g) => g.items)
+    );
+    if (earlierItems.length > 0) {
+      grammarPools.push(prioritizeFreshItems(earlierItems, (it) => `g:${it.prompt}`, recentSigs));
+    }
+  }
+
+  const usedGrammarPrompts = new Set<string>();
+  const poolCursors = grammarPools.map(() => 0);
+  let gramAdded = 0;
+  let guard = 0;
+  while (gramAdded < targetGrammarCount && grammarPools.length > 0 && guard++ < 400) {
+    const pIdx = guard % grammarPools.length;
+    const p = grammarPools[pIdx];
+    while (poolCursors[pIdx] < p.length) {
+      const candidate = p[poolCursors[pIdx]++];
+      if (usedGrammarPrompts.has(candidate.prompt)) continue;
+      usedGrammarPrompts.add(candidate.prompt);
+      deck.push(toGrammarDynamicQuestion(candidate, seq++));
+      emittedSigs.push(`g:${candidate.prompt}`);
+      gramAdded++;
+      break;
+    }
+  }
+
+  // 2. Conjugation drills across all unlocked forms up to toChapterOrder
+  const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
+  const conjugatablePool = prioritizeFreshItems(
+    pool.allAllowedVocab.filter((w) => isConjugatable(w.pos)),
+    (w) => `mc:${w.id}`,
+    recentSigs
+  );
+
+  let conjAdded = 0;
+  for (let k = 0; conjAdded < targetConjCount && conjugatablePool.length > 0 && k < 120; k++) {
+    const w = conjugatablePool[k % conjugatablePool.length];
+    const applicable = getApplicableForms(w.pos).filter((f) => allowedForms.includes(f));
+    if (applicable.length === 0) continue;
+    const formKey = applicable[Math.floor(Math.random() * applicable.length)];
+    const q = buildConjugationQuestion({
+      word: w,
+      formKey,
+      allowedForms,
+      forGame: 'rpg',
+      allowListening,
+      seq: seq++,
+      lastFormat: lastFormats[`c:${w.id}:${formKey}`],
+      formatOut: nextFormats,
+    });
+    if (q) {
+      deck.push(q);
+      emittedSigs.push(`mc:${w.id}`);
+      conjAdded++;
+    }
+  }
+
+  // 3. Vocabulary drills evenly across all chapters in range
+  const rangeVocab = CHAPTERS.filter(
+    (c) => c.order >= fromChapterOrder && c.order <= toChapterOrder
+  ).flatMap((c) => getVocabForChapterOnly(c.id));
+
+  const freshRangeVocab = prioritizeFreshItems(
+    rangeVocab.length > 0 ? rangeVocab : pool.allAllowedVocab,
+    (w) => `mv:${w.id}`,
+    recentSigs
+  );
+
+  const usedVocabIds = new Set<string>();
+  let vocabAdded = 0;
+  for (let k = 0; vocabAdded < targetVocabCount && k < freshRangeVocab.length; k++) {
+    const w = freshRangeVocab[k];
+    if (usedVocabIds.has(w.id)) continue;
+    usedVocabIds.add(w.id);
+    deck.push(
+      buildVocabQuestionForWord(
+        w,
+        pool.allAllowedVocab,
+        'rpg',
+        allowListening,
+        seq++,
+        lastFormats[`v:${w.id}`],
+        nextFormats
+      )
+    );
+    emittedSigs.push(`mv:${w.id}`);
+    vocabAdded++;
+  }
+
+  recordSeenSignatures(historyBucket, emittedSigs);
+  recordLastFormats(nextFormats);
+  return shuffle(deck);
 }
 
 /**

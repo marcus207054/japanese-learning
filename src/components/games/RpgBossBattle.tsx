@@ -29,6 +29,11 @@ interface RpgBossBattleProps {
   customQuestions?: DynamicQuestion[];
   resumeSnapshot?: SavedChapterTest | null;
   isPlacementSkip?: boolean;
+  saveIdOverride?: string;
+  titleOverride?: string;
+  bossNameOverride?: string;
+  bossEmojiOverride?: string;
+  maxHeartsOverride?: number;
   onWin: (grade: TestGrade) => void;
   onFail?: () => void;
   onExit: () => void;
@@ -47,12 +52,18 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
   customQuestions,
   resumeSnapshot = null,
   isPlacementSkip = false,
+  saveIdOverride,
+  titleOverride,
+  bossNameOverride,
+  bossEmojiOverride,
+  maxHeartsOverride,
   onWin,
   onFail,
   onExit,
 }) => {
   const { progress, updatePreferences, addXp, recordSRSReview, addMistake } = useApp();
   const allowListening = progress.preferences.includeListening !== false;
+  const saveTargetId = saveIdOverride ?? chapter.id;
 
   const [questions, setQuestions] = useState<DynamicQuestion[]>(() => {
     if (resumeSnapshot && resumeSnapshot.questions.length > 0) return resumeSnapshot.questions;
@@ -71,7 +82,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
     });
   });
 
-  const maxHearts = focus === 'vocab' ? 6 : 5;
+  const maxHearts = maxHeartsOverride ?? (focus === 'vocab' ? 6 : 5);
   const [idx, setIdx] = useState(resumeSnapshot?.idx ?? 0);
   const [correctCount, setCorrectCount] = useState(resumeSnapshot?.correctCount ?? 0);
   const [bossHp, setBossHp] = useState(resumeSnapshot?.bossHp ?? 100);
@@ -87,8 +98,8 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
   useEffect(() => {
     if (battleState === 'fighting') {
       saveChapterTestSnapshot({
-        saveKey: makeChapterTestSaveKey(chapter.id, testKind),
-        chapterId: chapter.id,
+        saveKey: makeChapterTestSaveKey(saveTargetId, testKind),
+        chapterId: saveTargetId,
         testKind,
         focus,
         isPlacementSkip,
@@ -102,11 +113,11 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
         savedAt: Date.now(),
       });
     } else {
-      clearSavedChapterTest(chapter.id, testKind);
+      clearSavedChapterTest(saveTargetId, testKind);
     }
   }, [
     battleState,
-    chapter.id,
+    saveTargetId,
     testKind,
     focus,
     isPlacementSkip,
@@ -274,7 +285,9 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
         </div>
         <p className="text-sm opacity-80">
           {battleState === 'won'
-            ? testKind === 'ai'
+            ? testKind === 'milestone'
+              ? `${gradeMeta.description} 階段綜合大考印章已蓋妥，獲得大考獎勵 XP！`
+              : testKind === 'ai'
               ? `${gradeMeta.description} AI 挑戰獨立印章已蓋妥！（此項為可選加分挑戰，唔會影響主線 Boss 進度或單元總評）`
               : `${gradeMeta.description} 本項測驗印章已蓋妥！完成本課全部必考測驗即會自動計出單元總評印章並解鎖下一課。`
             : '所有心心已用完（評級 F），所有答錯嘅題目已收入錯題庫，溫完隨時再嚟重考拎 A+！'}
@@ -295,11 +308,13 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
       <div className="p-4 rounded-2xl bg-gradient-to-r from-ink-900 to-[#292038] text-white space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="text-4xl">{chapter.bossEmoji}</div>
+            <div className="text-4xl">{bossEmojiOverride ?? chapter.bossEmoji}</div>
             <div>
               <div className="text-xs font-bold text-amber-400 flex items-center gap-1">
                 <Crown size={13} />{' '}
-                {isPlacementSkip
+                {titleOverride
+                  ? `${titleOverride}（${questions.length}回合）`
+                  : isPlacementSkip
                   ? `跳級試煉 Boss（${questions.length}回合）`
                   : testKind === 'ai'
                   ? `✨ 第 ${chapter.order} 課 AI 情景挑戰（${questions.length}回合）`
@@ -309,7 +324,7 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
                   ? `第 ${chapter.order} 課時態與文法測驗（${questions.length}回合）`
                   : `第 ${chapter.order} 課 Boss 戰（${questions.length}回合）`}
               </div>
-              <div className="font-display font-bold text-base">{chapter.bossName}</div>
+              <div className="font-display font-bold text-base">{bossNameOverride ?? chapter.bossName}</div>
             </div>
           </div>
           <div className="text-right text-xs font-bold space-y-1">
