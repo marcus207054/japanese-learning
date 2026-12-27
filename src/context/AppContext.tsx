@@ -183,6 +183,7 @@ interface AppContextValue {
   recordChapterTestPass: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai', grade?: TestGrade) => boolean;
   recordChapterTestFail: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
   recordMilestoneGrade: (milestoneId: string, grade: TestGrade, passed: boolean) => void;
+  unlockAllForTesting: () => void;
   clearChapterTestRecord: (chapterId: string, testKind: 'vocab' | 'tense' | 'boss' | 'ai') => void;
   clearAllMistakes: () => void;
   unlockUnit: (unitId: string) => void;
@@ -528,6 +529,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const unlockAllForTesting = () => {
+    const allIds = CHAPTERS.map((c) => c.id);
+    mutate((prev) => ({
+      ...prev,
+      unlockedUnitIds: allIds,
+      completedBossUnitIds: allIds,
+    }));
+  };
+
   const clearChapterTestRecord = (
     chapterId: string,
     testKind: 'vocab' | 'tense' | 'boss' | 'ai'
@@ -685,6 +695,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordChapterTestPass,
         recordChapterTestFail,
         recordMilestoneGrade,
+        unlockAllForTesting,
         clearChapterTestRecord,
         clearAllMistakes,
         unlockUnit,

@@ -16,10 +16,12 @@ import {
   LogOut,
   Menu,
   Moon,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
   Sun,
   Swords,
+  Unlock,
   Volume2,
   X,
 } from 'lucide-react';
@@ -43,7 +45,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
     loginWithGoogle,
     logout,
     updatePreferences,
+    unlockAllForTesting,
+    resetAllProgress,
   } = useApp();
+
+  const isAdminAccount = Boolean(
+    user?.email &&
+      String(import.meta.env.VITE_ADMIN_EMAIL ?? '')
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean)
+        .includes(user.email.toLowerCase())
+  );
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<'dojo' | 'bank' | null>(null);
@@ -508,6 +521,36 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                     <LogOut size={14} /> 登出帳號
                   </button>
                 </div>
+
+                {isAdminAccount && (
+                  <div className="pt-3 border-t border-washi-200 dark:border-ink-700 space-y-2">
+                    <div className="text-[11px] font-black text-amber-700 dark:text-amber-300">
+                      🛠️ 開發者測試模式（僅管理員 Email 可見）
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          unlockAllForTesting();
+                          setShowAuthModal(false);
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Unlock size={13} /> 一鍵全解鎖（24課＋6大考）
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetAllProgress();
+                          setShowAuthModal(false);
+                        }}
+                        className="py-2 px-3 rounded-xl border border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center justify-center gap-1 hover:bg-rose-500/20"
+                      >
+                        <RotateCcw size={13} /> 還原新手
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
