@@ -114,6 +114,7 @@ export const MixturePracticeGame: React.FC<MixturePracticeGameProps> = ({
 
   // MCQ state
   const [mcqPicked, setMcqPicked] = useState<number | null>(null);
+  const [showMcqHint, setShowMcqHint] = useState(false);
 
   // Match state
   const [matchLeftSel, setMatchLeftSel] = useState<string | null>(null);
@@ -168,6 +169,7 @@ export const MixturePracticeGame: React.FC<MixturePracticeGameProps> = ({
 
   const resetStepState = () => {
     setMcqPicked(null);
+    setShowMcqHint(false);
     setMatchLeftSel(null);
     setMatchDone(new Set());
     setMatchWrongFlash(null);
@@ -437,6 +439,23 @@ export const MixturePracticeGame: React.FC<MixturePracticeGameProps> = ({
             <div className="text-xl md:text-2xl font-bold font-jp">{currentStep.question.prompt}</div>
             {currentStep.question.subPrompt && (
               <div className="text-sm opacity-70">{currentStep.question.subPrompt}</div>
+            )}
+            {currentStep.question.hintText && (
+              <div>
+                {showMcqHint ? (
+                  <div className="inline-block px-3 py-1 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold font-jp animate-pop">
+                    💡 {currentStep.question.hintText}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowMcqHint(true)}
+                    className="px-3 py-1 rounded-xl border border-amber-400/60 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/20"
+                  >
+                    💡 需要提示？
+                  </button>
+                )}
+              </div>
             )}
             {currentStep.question.mode === 'audio' && currentStep.question.audioText && (
               <div className="pt-1 flex flex-wrap justify-center gap-2">

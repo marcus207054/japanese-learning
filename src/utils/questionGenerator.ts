@@ -217,7 +217,7 @@ function toGrammarDynamicQuestion(item: GrammarDrillItem, seq: number): DynamicQ
     category: 'tense',
     mode: 'choice',
     prompt: item.prompt,
-    subPrompt: `文法概念：${item.conceptLabel}`,
+    hintText: `文法提示：${item.conceptLabel}`,
     audioText: item.audioText,
     choices: shuffledChoices,
     answerIndex: shuffledChoices.indexOf(correctText),

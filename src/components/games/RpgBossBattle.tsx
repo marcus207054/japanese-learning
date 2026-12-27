@@ -269,10 +269,12 @@ export const RpgBossBattle: React.FC<RpgBossBattleProps> = ({
               <div className="text-xs font-bold text-amber-400 flex items-center gap-1">
                 <Crown size={13} />{' '}
                 {isPlacementSkip
-                  ? '跳級試煉 Boss（24回合）'
+                  ? `跳級試煉 Boss（${questions.length}回合）`
                   : focus === 'vocab'
                   ? `第 ${chapter.order} 課全詞彙大考（共 ${questions.length} 詞）`
-                  : `第 ${chapter.order} 課 Boss 戰（24回合）`}
+                  : focus === 'tense'
+                  ? `第 ${chapter.order} 課時態與文法測驗（${questions.length}回合）`
+                  : `第 ${chapter.order} 課 Boss 戰（${questions.length}回合）`}
               </div>
               <div className="font-display font-bold text-base">{chapter.bossName}</div>
             </div>
