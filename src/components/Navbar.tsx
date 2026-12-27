@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
+  ChevronDown,
   Cloud,
   CloudOff,
   Compass,
@@ -12,6 +13,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  Menu,
   Moon,
   ShieldAlert,
   Sparkles,
@@ -42,19 +44,51 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
   } = useApp();
 
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<'dojo' | 'bank' | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navRef = useRef<HTMLDivElement>(null);
 
   const mistakeCount = Object.keys(progress.mistakeBank).length;
 
-  const navItems: Array<{ id: AppView; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'dashboard', label: '道場主頁', shortLabel: '主頁', icon: <LayoutDashboard size={15} /> },
-    { id: 'kana', label: '50音道場', shortLabel: '50音', icon: <Grid size={15} /> },
-    { id: 'path', label: '學習路線', shortLabel: '路線', icon: <Compass size={15} /> },
-    { id: 'vocab', label: 'N5/N4詞庫', shortLabel: '詞庫', icon: <BookOpen size={15} /> },
-    { id: 'grammar', label: 'N5/N4文法庫', shortLabel: '文法庫', icon: <BookMarked size={15} /> },
-    { id: 'conjugation', label: '活用道場', shortLabel: '活用', icon: <Swords size={15} /> },
-    { id: 'mistakes', label: '錯題庫', shortLabel: '錯題', icon: <ShieldAlert size={15} />, badge: mistakeCount },
-    { id: 'jlpt', label: 'JLPT模擬試', shortLabel: '模擬試', icon: <GraduationCap size={15} /> },
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const go = (view: AppView) => {
+    onNavigate(view);
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+  };
+
+  const dojoItems: Array<{ id: AppView; label: string; desc: string; icon: React.ReactNode; badge?: number }> = [
+    { id: 'kana', label: '50音道場', desc: '平假名・片假名圖表與速記', icon: <Grid size={16} /> },
+    { id: 'conjugation', label: '活用道場', desc: '自由多選 22 種動詞／形容詞活用', icon: <Swords size={16} /> },
+    { id: 'mistakes', label: '錯題庫', desc: '針對復仇清除所有答錯題目', icon: <ShieldAlert size={16} />, badge: mistakeCount },
   ];
+
+  const bankItems: Array<{ id: AppView; label: string; desc: string; icon: React.ReactNode }> = [
+    { id: 'vocab', label: 'N5/N4 詞彙庫', desc: '1,571 詞・支援羅馬字搜尋與活用表', icon: <BookOpen size={16} /> },
+    { id: 'grammar', label: 'N5/N4 文法庫', desc: '全 24 課文法句型・22 種規則與速練', icon: <BookMarked size={16} /> },
+  ];
+
+  const isDojoActive = activeView === 'kana' || activeView === 'conjugation' || activeView === 'mistakes';
+  const isBankActive = activeView === 'vocab' || activeView === 'grammar';
 
   const toggleSpeed = () => {
     updatePreferences({
@@ -65,20 +99,20 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
   return (
     <>
       <header className="sticky top-0 z-30 backdrop-blur-md bg-washi-50/95 dark:bg-ink-900/95 border-b border-washi-200 dark:border-ink-700">
-        {/* Row 1: Brand Logo + Right Status & Quick Controls (Zero Overlap at any width) */}
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2">
+        {/* Clean Single-Row Top Bar (Desktop & Mobile) */}
+        <div ref={navRef} className="max-w-7xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
           {/* Logo */}
           <button
-            onClick={() => onNavigate('dashboard')}
+            onClick={() => go('dashboard')}
             className="flex items-center gap-2 text-left group shrink-0 min-w-0"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-vermilion-500 text-white flex items-center justify-center font-jp font-black text-base sm:text-lg shadow-arcade group-hover:scale-105 transition-transform shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-vermilion-500 text-white flex items-center justify-center font-jp font-black text-lg shadow-arcade group-hover:scale-105 transition-transform shrink-0">
               言
             </div>
             <div className="leading-tight min-w-0">
               <div className="font-display font-bold text-sm sm:text-base tracking-tight flex items-center gap-1.5 whitespace-nowrap">
                 言葉道場
-                <span className="hidden sm:inline text-[10px] font-bold px-1.5 py-0.5 rounded bg-vermilion-500/15 text-vermilion-600 dark:text-vermilion-500">
+                <span className="hidden xl:inline text-[10px] font-bold px-1.5 py-0.5 rounded bg-vermilion-500/15 text-vermilion-600 dark:text-vermilion-500">
                   廣東話版
                 </span>
               </div>
@@ -88,16 +122,155 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
             </div>
           </button>
 
+          {/* Desktop Single-Row Grouped Navigation (lg+) */}
+          <nav className="hidden lg:flex items-center gap-1">
+            <button
+              onClick={() => go('dashboard')}
+              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                activeView === 'dashboard'
+                  ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                  : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
+              }`}
+            >
+              <LayoutDashboard size={16} />
+              主頁
+            </button>
+
+            <button
+              onClick={() => go('path')}
+              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                activeView === 'path'
+                  ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                  : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
+              }`}
+            >
+              <Compass size={16} />
+              學習路線
+            </button>
+
+            {/* Dropdown 1: 道場練習 */}
+            <div className="relative">
+              <button
+                onClick={() => setOpenDropdown((d) => (d === 'dojo' ? null : 'dojo'))}
+                className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  isDojoActive || openDropdown === 'dojo'
+                    ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                    : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
+                }`}
+              >
+                <Swords size={16} />
+                道場練習
+                {mistakeCount > 0 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-vermilion-500 text-white leading-none">
+                    {mistakeCount}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform ${openDropdown === 'dojo' ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {openDropdown === 'dojo' && (
+                <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 shadow-xl p-2 space-y-1 animate-pop z-40">
+                  {dojoItems.map((item) => {
+                    const active = activeView === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => go(item.id)}
+                        className={`w-full p-2.5 rounded-xl text-left flex items-start gap-2.5 transition-colors ${
+                          active
+                            ? 'bg-vermilion-500/10 text-vermilion-600 dark:text-vermilion-400'
+                            : 'hover:bg-washi-100 dark:hover:bg-ink-900'
+                        }`}
+                      >
+                        <div className="mt-0.5 shrink-0">{item.icon}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold flex items-center justify-between gap-2">
+                            <span>{item.label}</span>
+                            {item.badge !== undefined && item.badge > 0 && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-vermilion-500 text-white">
+                                {item.badge}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] opacity-65 mt-0.5">{item.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Dropdown 2: 知識庫 */}
+            <div className="relative">
+              <button
+                onClick={() => setOpenDropdown((d) => (d === 'bank' ? null : 'bank'))}
+                className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  isBankActive || openDropdown === 'bank'
+                    ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                    : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
+                }`}
+              >
+                <BookOpen size={16} />
+                知識庫
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform ${openDropdown === 'bank' ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {openDropdown === 'bank' && (
+                <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-ink-800 border border-washi-200 dark:border-ink-700 shadow-xl p-2 space-y-1 animate-pop z-40">
+                  {bankItems.map((item) => {
+                    const active = activeView === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => go(item.id)}
+                        className={`w-full p-2.5 rounded-xl text-left flex items-start gap-2.5 transition-colors ${
+                          active
+                            ? 'bg-vermilion-500/10 text-vermilion-600 dark:text-vermilion-400'
+                            : 'hover:bg-washi-100 dark:hover:bg-ink-900'
+                        }`}
+                      >
+                        <div className="mt-0.5 shrink-0">{item.icon}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold">{item.label}</div>
+                          <div className="text-[11px] opacity-65 mt-0.5">{item.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => go('jlpt')}
+              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                activeView === 'jlpt'
+                  ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
+                  : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/70 dark:hover:bg-ink-800'
+              }`}
+            >
+              <GraduationCap size={16} />
+              JLPT模擬試
+            </button>
+          </nav>
+
           {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-washi-100 dark:bg-ink-800 border border-washi-200 dark:border-ink-700 text-xs font-bold">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-washi-100 dark:bg-ink-800 border border-washi-200 dark:border-ink-700 text-xs font-bold whitespace-nowrap">
               <span className="flex items-center gap-1 text-orange-600 dark:text-orange-400" title="連續學習日數">
-                <Flame size={15} />
+                <Flame size={14} />
                 {progress.streak}日
               </span>
               <span className="text-washi-300 dark:text-ink-700">|</span>
               <span className="flex items-center gap-1 text-indigojp-600 dark:text-indigo-400" title="總經驗值">
-                <Sparkles size={14} />
+                <Sparkles size={13} />
                 {progress.xp} XP
               </span>
             </div>
@@ -109,14 +282,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 })
               }
               title="開關聽力題目（關閉後測驗與練習會自動用文字題取代聽力題）"
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors ${
+              className={`p-2 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors ${
                 progress.preferences.includeListening === false
                   ? 'border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                   : 'border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 hover:border-vermilion-500'
               }`}
             >
-              <Headphones size={14} />
-              <span className="hidden sm:inline">
+              <Headphones size={15} />
+              <span className="hidden 2xl:inline">
                 {progress.preferences.includeListening === false ? '聽力關' : '聽力開'}
               </span>
             </button>
@@ -124,15 +297,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
             <button
               onClick={toggleSpeed}
               title="切換日文朗讀語速（0.75x 慢速 / 1.0x 正常）"
-              className="px-2 sm:px-2.5 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 text-xs font-bold flex items-center gap-1 hover:border-vermilion-500 transition-colors"
+              className="px-2 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 text-xs font-bold flex items-center gap-1 hover:border-vermilion-500 transition-colors whitespace-nowrap"
             >
               <Volume2 size={14} className="text-vermilion-500" />
-              <span className="sm:hidden">
-                {progress.preferences.speechRate === 0.75 ? '0.75x' : '1.0x'}
-              </span>
-              <span className="hidden sm:inline">
-                {progress.preferences.speechRate === 0.75 ? '0.75x 慢' : '1.0x 正常'}
-              </span>
+              <span>{progress.preferences.speechRate === 0.75 ? '0.75x' : '1.0x'}</span>
             </button>
 
             <button
@@ -140,84 +308,131 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
               title="切換淺色／深色模式"
               className="p-2 rounded-xl border border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 hover:border-vermilion-500 transition-colors"
             >
-              {progress.preferences.darkMode ? <Sun size={16} /> : <Moon size={16} />}
+              {progress.preferences.darkMode ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
             <button
               onClick={() => setShowAuthModal(true)}
-              className="px-3 py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 hover:border-indigojp-500 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              title={user ? '雲端同步帳號' : '訪客模式／登入雲端同步'}
+              className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-800 hover:border-indigojp-500 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               {user ? (
                 <>
                   <Cloud size={15} className="text-matcha-500" />
-                  <span className="hidden md:inline max-w-[100px] truncate">
+                  <span className="hidden 2xl:inline max-w-[80px] truncate">
                     {user.displayName?.split(' ')[0] || '已同步'}
                   </span>
                 </>
               ) : (
                 <>
                   <CloudOff size={15} className="text-amber-500" />
-                  <span className="hidden md:inline">訪客模式</span>
+                  <span className="hidden 2xl:inline">訪客</span>
                 </>
+              )}
+            </button>
+
+            {/* Mobile / Tablet Hamburger Button (< lg) */}
+            <button
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              aria-label="開啟導航選單"
+              className="lg:hidden relative p-2 rounded-xl bg-ink-900 dark:bg-washi-50 text-white dark:text-ink-900 font-bold"
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+              {!mobileMenuOpen && mistakeCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 text-[9px] font-black rounded-full bg-vermilion-500 text-white flex items-center justify-center">
+                  {mistakeCount > 9 ? '9+' : mistakeCount}
+                </span>
               )}
             </button>
           </div>
         </div>
 
-        {/* Row 2: Desktop Single-Row Nav + Mobile 4x2 Zero-Scroll Grid */}
-        <nav className="border-t border-washi-200/80 dark:border-ink-700/80 bg-washi-100/60 dark:bg-ink-900/60">
-          {/* Mobile (< md): 4-col x 2-row compact grid — ZERO horizontal scroll! */}
-          <div className="md:hidden grid grid-cols-4 gap-1 px-2 py-1.5">
-            {navItems.map((item) => {
-              const active = activeView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onNavigate(item.id)}
-                  className={`relative px-1.5 py-1.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all ${
-                    active
-                      ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
-                      : 'text-ink-700 dark:text-washi-200 bg-white/70 dark:bg-ink-800/70'
-                  }`}
-                >
-                  {item.icon}
-                  <span className="truncate max-w-full leading-tight">{item.shortLabel}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute top-0.5 right-1 px-1 py-0 text-[9px] font-black rounded-full bg-vermilion-500 text-white leading-tight">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* Mobile / Tablet Slide-Down Menu Panel (Only visible when hamburger is tapped) */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-washi-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-4 py-4 space-y-4 shadow-xl animate-pop">
+            {/* Compact Status Bar on Mobile */}
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-washi-100 dark:bg-ink-800 text-xs font-bold">
+              <span className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
+                <Flame size={15} /> 連續 {progress.streak} 日
+              </span>
+              <span className="flex items-center gap-1.5 text-indigojp-600 dark:text-indigo-400">
+                <Sparkles size={14} /> {progress.xp} XP
+              </span>
+            </div>
 
-          {/* Tablet & Desktop (md+): Clean wrapped/centered bar — ZERO horizontal scroll! */}
-          <div className="hidden md:flex max-w-7xl mx-auto px-4 py-1.5 flex-wrap items-center justify-center gap-1.5">
-            {navItems.map((item) => {
-              const active = activeView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onNavigate(item.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
-                    active
-                      ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 shadow-sm'
-                      : 'text-ink-700 dark:text-washi-200 hover:bg-washi-200/80 dark:hover:bg-ink-800'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-vermilion-500 text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {/* Group 1: Core */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold opacity-55 px-1">學習核心</div>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'dashboard', label: '道場主頁', icon: <LayoutDashboard size={15} /> },
+                  { id: 'path', label: '學習路線', icon: <Compass size={15} /> },
+                  { id: 'jlpt', label: 'JLPT模擬試', icon: <GraduationCap size={15} /> },
+                ] as const).map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => go(item.id)}
+                    className={`p-2.5 rounded-xl text-xs font-bold flex flex-col items-center gap-1 border ${
+                      activeView === item.id
+                        ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 border-transparent'
+                        : 'border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-800'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Group 2: 道場練習 */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold opacity-55 px-1">道場練習</div>
+              <div className="grid grid-cols-3 gap-2">
+                {dojoItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => go(item.id)}
+                    className={`relative p-2.5 rounded-xl text-xs font-bold flex flex-col items-center gap-1 border ${
+                      activeView === item.id
+                        ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 border-transparent'
+                        : 'border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-800'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span className="absolute top-1 right-1.5 px-1.5 py-0 text-[9px] font-black rounded-full bg-vermilion-500 text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Group 3: 知識庫 */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold opacity-55 px-1">知識庫</div>
+              <div className="grid grid-cols-2 gap-2">
+                {bankItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => go(item.id)}
+                    className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border ${
+                      activeView === item.id
+                        ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 border-transparent'
+                        : 'border-washi-200 dark:border-ink-700 bg-washi-50 dark:bg-ink-800'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </nav>
+        )}
       </header>
 
       {/* Account & Cloud Sync Modal */}
