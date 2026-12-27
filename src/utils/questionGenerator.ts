@@ -10,8 +10,10 @@ import {
   ProceduralGrammarResult,
 } from './grammarTemplateEngine';
 import {
+  getLastFormats,
   getRecentSignatures,
   prioritizeFreshItems,
+  recordLastFormats,
   recordSeenSignatures,
 } from './recentQuestionHistory';
 import {
@@ -82,15 +84,22 @@ function pickWeightedWord(
     : previous;
 
   if (pool.length === 0) return null;
-  return pool[Math.floor(Math.random() * pool.length)];
+  // Because `current` and `previous` are pre-sorted by anti-repeat freshness,
+  // pick randomly from the freshest top slice so every session feels fresh & non-repetitive!
+  const topSlice = Math.min(pool.length, 8);
+  return pool[Math.floor(Math.random() * topSlice)];
 }
+
+type VocabFormatKind = 'kanji' | 'meaning' | 'typing' | 'audio';
 
 function buildVocabQuestionForWord(
   word: VocabItem,
   allAllowedVocab: VocabItem[],
   forGame: GeneratorGameMode,
   allowListening: boolean,
-  variantIndex: number
+  variantIndex: number,
+  lastFormat?: string,
+  formatOut?: Record<string, string>
 ): DynamicQuestion {
   const distractors = shuffle(
     allAllowedVocab.filter(
@@ -142,9 +151,17 @@ function buildVocabQuestionForWord(
     };
   }
 
-  // RPG / TEST mode: Rotate cleanly across leak-free formats; skip audio if allowListening === false
-  const variant = allowListening ? variantIndex % 4 : variantIndex % 3;
-  if (variant === 0 && hasDistinctKanji) {
+  // RPG / TEST mode: Truly rotate formats per word (never lock a word to always typing or always MC!)
+  const availableFormats: VocabFormatKind[] = ['meaning', 'typing'];
+  if (hasDistinctKanji) availableFormats.push('kanji');
+  if (allowListening) availableFormats.push('audio');
+
+  const rotatedFormats = availableFormats.filter((f) => f !== lastFormat);
+  const pickPool = rotatedFormats.length > 0 ? rotatedFormats : availableFormats;
+  const chosenFormat = pickPool[Math.floor(Math.random() * pickPool.length)];
+  if (formatOut) formatOut[`v:${word.id}`] = chosenFormat;
+
+  if (chosenFormat === 'kanji' && hasDistinctKanji) {
     const choices = shuffle([word.hiragana, ...distractors.map((d) => d.hiragana)]);
     return {
       id: `v-kanji-${word.id}-${variantIndex}`,
@@ -160,7 +177,7 @@ function buildVocabQuestionForWord(
       vocabId: word.id,
     };
   }
-  if (variant === 1) {
+  if (chosenFormat === 'meaning') {
     const choices = shuffle([word.meaning, ...distractors.map((d) => d.meaning)]);
     // 廣東話學員識漢字，唔好同時顯示漢字＋平假名！隨機二選一（60% 純平假名練讀音、40% 純漢字）
     const displayWord =
@@ -183,7 +200,7 @@ function buildVocabQuestionForWord(
       vocabId: word.id,
     };
   }
-  if (variant === 3 && allowListening) {
+  if (chosenFormat === 'audio' && allowListening) {
     const correctLabel = `${word.kanji}（${word.meaning}）`;
     const choices = shuffle([
       correctLabel,
@@ -289,8 +306,10 @@ function buildConjugationQuestion(options: {
   forGame: GeneratorGameMode;
   allowListening: boolean;
   seq: number;
+  lastFormat?: string;
+  formatOut?: Record<string, string>;
 }): DynamicQuestion | null {
-  const { word, formKey, allowedForms, forGame, allowListening, seq } = options;
+  const { word, formKey, allowedForms, forGame, allowListening, seq, lastFormat, formatOut } = options;
   const conj = conjugateWord(word, formKey);
   if (!conj) return null;
 
@@ -337,9 +356,16 @@ function buildConjugationQuestion(options: {
       ? 'tile'
       : forGame === 'typing'
       ? 'typing'
-      : seq % 2 === 0
+      : lastFormat === 'typing'
+      ? 'choice'
+      : lastFormat === 'choice'
+      ? 'typing'
+      : Math.random() < 0.5
       ? 'typing'
       : 'choice';
+  if (formatOut && (mode === 'typing' || mode === 'choice')) {
+    formatOut[`c:${word.id}:${formKey}`] = mode;
+  }
 
   const baseDisplay =
     word.kanji === word.hiragana
@@ -400,6 +426,8 @@ export function generateChapterQuestions(options: {
   const pool = getCumulativePool(chapterOrder);
   const historyBucket = `ch-${chapterOrder}-${focus}-${forGame}`;
   const recentSigs = getRecentSignatures(historyBucket);
+  const lastFormats = getLastFormats();
+  const nextFormats: Record<string, string> = {};
 
   const currentVocab = prioritizeFreshItems(
     pool.currentChapterVocab,
@@ -412,12 +440,22 @@ export function generateChapterQuestions(options: {
   const allAllowedVocab = includePrevious ? pool.allAllowedVocab : currentVocab;
   const allowedForms: ConjugationFormKey[] = pool.allAllowedForms.filter((f) => f !== 'dictionary');
 
-  // Special Mode 1: Vocab Test MUST cover 100% of all words in the current chapter!
+  // Special Mode 1: Vocab Test MUST cover 100% of all words in the current chapter,
+  // rotating each word's format (typing / meaning MC / kanji reading / audio) across sessions!
   if (allCurrentChapterVocab && focus === 'vocab') {
     const shuffledCurrent = shuffle(currentVocab);
     const out = shuffledCurrent.map((word, i) =>
-      buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
+      buildVocabQuestionForWord(
+        word,
+        allAllowedVocab,
+        forGame,
+        allowListening,
+        i,
+        lastFormats[`v:${word.id}`],
+        nextFormats
+      )
     );
+    recordLastFormats(nextFormats);
     return out;
   }
 
@@ -481,6 +519,8 @@ export function generateChapterQuestions(options: {
           forGame,
           allowListening,
           seq: seq++,
+          lastFormat: lastFormats[`c:${w.id}:${formKey}`],
+          formatOut: nextFormats,
         });
         if (q) {
           deck.push(q);
@@ -548,6 +588,8 @@ export function generateChapterQuestions(options: {
           forGame,
           allowListening,
           seq: seq++,
+          lastFormat: lastFormats[`c:${w.id}:${formKey}`],
+          formatOut: nextFormats,
         });
         if (q) {
           deck.push(q);
@@ -557,6 +599,7 @@ export function generateChapterQuestions(options: {
     }
 
     recordSeenSignatures(historyBucket, emittedSigs);
+    recordLastFormats(nextFormats);
     return shuffle(deck);
   }
 
@@ -651,6 +694,8 @@ export function generateChapterQuestions(options: {
         forGame,
         allowListening,
         seq: i,
+        lastFormat: lastFormats[`c:${word.id}:${formKey}`],
+        formatOut: nextFormats,
       });
       if (q) {
         questions.push(q);
@@ -661,13 +706,22 @@ export function generateChapterQuestions(options: {
       if (!word) continue;
       seen.add(word.id);
       questions.push(
-        buildVocabQuestionForWord(word, allAllowedVocab, forGame, allowListening, i)
+        buildVocabQuestionForWord(
+          word,
+          allAllowedVocab,
+          forGame,
+          allowListening,
+          i,
+          lastFormats[`v:${word.id}`],
+          nextFormats
+        )
       );
       emittedSigs.push(`v:${word.id}`);
     }
   }
 
   recordSeenSignatures(historyBucket, emittedSigs);
+  recordLastFormats(nextFormats);
   return shuffle(questions);
 }
 
