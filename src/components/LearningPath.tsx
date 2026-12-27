@@ -220,7 +220,7 @@ export const LearningPath: React.FC = () => {
         }`}
       >
         {unitAvgGrade && (
-          <GradeStamp grade={unitAvgGrade} variant="overlay" size="md" caption="單元總評" />
+          <GradeStamp grade={unitAvgGrade} variant="overlay" size="md" />
         )}
         <div className="relative z-10 space-y-2">
           <div className={`h-1.5 w-full rounded-full bg-gradient-to-r ${ch.color}`} />
@@ -458,7 +458,7 @@ export const LearningPath: React.FC = () => {
       {/* Chapter Header */}
       <div className="relative overflow-hidden stationery-card p-6 space-y-4">
         {unitOverallGrade && (
-          <GradeStamp grade={unitOverallGrade} variant="overlay" size="lg" caption="單元總評" />
+          <GradeStamp grade={unitOverallGrade} variant="overlay" size="lg" />
         )}
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -789,7 +789,7 @@ export const LearningPath: React.FC = () => {
             {/* Test 1: Vocab Test */}
             <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.vocab ? 'border-matcha-500/50' : ''}`}>
               {chapterGrades?.vocab && (
-                <GradeStamp grade={chapterGrades.vocab} variant="overlay" size="lg" caption="詞彙試" />
+                <GradeStamp grade={chapterGrades.vocab} variant="overlay" size="lg" />
               )}
               <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">
@@ -820,7 +820,7 @@ export const LearningPath: React.FC = () => {
             {!selectedChapter.isVocabOnly && (
               <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${passed.tense ? 'border-matcha-500/50' : ''}`}>
                 {chapterGrades?.tense && (
-                  <GradeStamp grade={chapterGrades.tense} variant="overlay" size="lg" caption="時態試" />
+                  <GradeStamp grade={chapterGrades.tense} variant="overlay" size="lg" />
                 )}
                 <div className="relative z-10 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs font-black">
@@ -854,7 +854,7 @@ export const LearningPath: React.FC = () => {
             {/* Test 3: Boss Battle */}
             <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${passed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
               {chapterGrades?.boss && (
-                <GradeStamp grade={chapterGrades.boss} variant="overlay" size="lg" caption="BOSS戰" />
+                <GradeStamp grade={chapterGrades.boss} variant="overlay" size="lg" />
               )}
               <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { TestGrade } from '../types';
 import { GRADE_META } from '../utils/gradingEngine';
 
@@ -10,26 +10,45 @@ interface GradeStampProps {
   className?: string;
 }
 
-const GRADE_STYLE: Record<TestGrade, string> = {
-  'A+': 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/10 shadow-[0_0_16px_rgba(245,158,11,0.28)]',
-  A: 'border-vermilion-500 text-vermilion-600 dark:text-vermilion-400 bg-vermilion-500/10 shadow-[0_0_12px_rgba(232,74,50,0.2)]',
+const BADGE_XS_STYLE: Record<TestGrade, string> = {
+  'A+': 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/10',
+  A: 'border-vermilion-500 text-vermilion-600 dark:text-vermilion-400 bg-vermilion-500/10',
   B: 'border-indigojp-500 text-indigojp-600 dark:text-indigo-300 bg-indigojp-500/10',
   C: 'border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-500/10',
   F: 'border-rose-600 text-rose-600 dark:text-rose-400 bg-rose-500/10',
 };
 
-const OVERLAY_STYLE: Record<TestGrade, string> = {
-  'A+': 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/[0.07]',
-  A: 'border-vermilion-500 text-vermilion-600 dark:text-vermilion-400 bg-vermilion-500/[0.07]',
-  B: 'border-indigojp-500 text-indigojp-600 dark:text-indigo-300 bg-indigojp-500/[0.07]',
-  C: 'border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-500/[0.07]',
-  F: 'border-rose-600 text-rose-600 dark:text-rose-400 bg-rose-500/[0.07]',
+const INK_COLOR_CLASS: Record<TestGrade, string> = {
+  'A+': 'text-amber-600 dark:text-amber-400',
+  A: 'text-vermilion-600 dark:text-vermilion-500',
+  B: 'text-indigojp-600 dark:text-indigo-400',
+  C: 'text-teal-700 dark:text-teal-400',
+  F: 'text-rose-600 dark:text-rose-500',
 };
 
 /**
- * 日式印章（判子 Hanko）評級蓋印元件
- * - `variant="overlay"`：大幅半透明朱印蓋印，直接覆蓋卡片一半至大部分區域（pointer-events-none，不阻礙閱讀與點擊）
- * - `variant="badge"`：結算大印章或迷你徽章
+ * Generates an organic scalloped wavy seal path (like a real rubber/wax grade stamp)
+ */
+function buildScallopedPath(cx: number, cy: number, baseR: number, amp: number, lobes: number): string {
+  const steps = lobes * 10;
+  const pts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * Math.PI * 2;
+    const r = baseR + Math.sin(theta * lobes) * amp;
+    const x = cx + r * Math.cos(theta);
+    const y = cy + r * Math.sin(theta);
+    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return `${pts.join(' ')} Z`;
+}
+
+const OUTER_SCALLOP = buildScallopedPath(110, 110, 99, 5.2, 18);
+
+/**
+ * 真實感做舊朱印／波浪邊評級印章（SVG）
+ * - 波浪齒邊外框 ＋ 雙重細圓框 ＋ 上下弧形 GRADE 字樣
+ * - 內建做舊墨跡缺口遮罩（模擬真實印章部分位置唔上色嘅復古手感）
+ * - 特大粗體評級字母（A+ / A / B / C / F）
  */
 export const GradeStamp: React.FC<GradeStampProps> = ({
   grade,
@@ -38,105 +57,153 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
   caption,
   className = '',
 }) => {
+  const uid = useId().replace(/:/g, '');
   const meta = GRADE_META[grade];
-  const colorCls = GRADE_STYLE[grade];
-
-  if (variant === 'overlay') {
-    const overlayColor = OVERLAY_STYLE[grade];
-    const isLargeOverlay = size === 'lg' || size === 'xl';
-    return (
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none select-none absolute z-0 flex items-center justify-center rounded-full -rotate-12 font-display opacity-[0.24] dark:opacity-[0.30] ${
-          isLargeOverlay
-            ? 'w-44 h-44 sm:w-52 sm:h-52 border-[6px] -right-4 top-1/2 -translate-y-1/2'
-            : 'w-36 h-36 sm:w-40 sm:h-40 border-[5px] -right-3 top-1/2 -translate-y-1/2'
-        } ${overlayColor} ${className}`}
-      >
-        <div
-          className={`absolute rounded-full border-dashed border-current opacity-75 ${
-            isLargeOverlay ? 'inset-[7px] border-[3px]' : 'inset-[6px] border-2'
-          }`}
-        />
-        <div className="flex flex-col items-center justify-center leading-none">
-          <span
-            className={`font-jp font-black tracking-widest opacity-90 ${
-              isLargeOverlay ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs'
-            }`}
-          >
-            {caption ?? meta.sealChar}
-          </span>
-          <span
-            className={`font-black tracking-tighter mt-1 ${
-              isLargeOverlay ? 'text-6xl sm:text-7xl' : 'text-5xl sm:text-6xl'
-            }`}
-          >
-            {grade}
-          </span>
-          <span
-            className={`font-jp font-bold mt-1 opacity-85 ${
-              isLargeOverlay ? 'text-[11px]' : 'text-[10px]'
-            }`}
-          >
-            {meta.label}
-          </span>
-        </div>
-      </div>
-    );
-  }
 
   if (size === 'xs') {
     return (
       <span
         title={`${meta.label}（${meta.description}）`}
-        className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border font-black text-[10px] leading-none tracking-tight ${colorCls} ${className}`}
+        className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border font-black text-[10px] leading-none tracking-tight ${BADGE_XS_STYLE[grade]} ${className}`}
       >
         {grade}
       </span>
     );
   }
 
-  const sizeMap = {
-    sm: {
-      outer: 'w-12 h-12 border-2',
-      inner: 'inset-[3px] border',
-      gradeText: 'text-base',
-      sealText: 'text-[8px]',
-    },
-    md: {
-      outer: 'w-16 h-16 border-[3px]',
-      inner: 'inset-[3px] border',
-      gradeText: 'text-xl',
-      sealText: 'text-[9px]',
-    },
-    lg: {
-      outer: 'w-28 h-28 border-4',
-      inner: 'inset-[5px] border-2',
-      gradeText: 'text-4xl',
-      sealText: 'text-xs',
-    },
-    xl: {
-      outer: 'w-36 h-36 border-[5px]',
-      inner: 'inset-[6px] border-2',
-      gradeText: 'text-5xl',
-      sealText: 'text-sm',
-    },
-  }[size];
+  const inkCls = INK_COLOR_CLASS[grade];
+  const isTwoChar = grade.length > 1;
+  const maskId = `stamp-distress-${uid}`;
+  const topArcId = `stamp-top-arc-${uid}`;
+  const botArcId = `stamp-bot-arc-${uid}`;
+
+  const wrapperSizeClass =
+    variant === 'overlay'
+      ? size === 'lg' || size === 'xl'
+        ? 'w-44 h-44 sm:w-52 sm:h-52 -right-5 top-1/2 -translate-y-1/2'
+        : 'w-36 h-36 sm:w-44 sm:h-44 -right-4 top-1/2 -translate-y-1/2'
+      : {
+          sm: 'w-16 h-16',
+          md: 'w-20 h-20',
+          lg: 'w-32 h-32',
+          xl: 'w-40 h-40',
+        }[size];
 
   return (
     <div
-      title={`${caption ? `${caption}：` : ''}${grade}（${meta.label}）`}
-      className={`relative rounded-full flex flex-col items-center justify-center select-none -rotate-6 shrink-0 font-display ${sizeMap.outer} ${colorCls} ${className}`}
+      title={variant === 'badge' ? `${caption ? `${caption}：` : ''}${grade}（${meta.label}）` : undefined}
+      aria-hidden={variant === 'overlay' ? true : undefined}
+      className={`${
+        variant === 'overlay'
+          ? 'pointer-events-none select-none absolute z-0 opacity-[0.27] dark:opacity-[0.34] -rotate-12'
+          : 'relative inline-flex items-center justify-center select-none shrink-0 -rotate-6 drop-shadow-sm'
+      } ${wrapperSizeClass} ${inkCls} ${className}`}
     >
-      <div
-        className={`pointer-events-none absolute rounded-full border-dashed border-current opacity-60 ${sizeMap.inner}`}
-      />
-      <span className={`font-jp font-black leading-none opacity-85 ${sizeMap.sealText}`}>
-        {caption ?? meta.sealChar}
-      </span>
-      <span className={`font-black leading-none tracking-tighter mt-0.5 ${sizeMap.gradeText}`}>
-        {grade}
-      </span>
+      <svg
+        viewBox="0 0 220 220"
+        className="w-full h-full overflow-visible"
+        role={variant === 'badge' ? 'img' : undefined}
+        aria-label={variant === 'badge' ? `Grade ${grade}` : undefined}
+      >
+        <defs>
+          {/* Curved text paths for top and bottom "GRADE" arcs */}
+          <path id={topArcId} d="M 42,110 A 68,68 0 0,1 178,110" fill="none" />
+          <path id={botArcId} d="M 34,112 A 76,76 0 0,0 186,112" fill="none" />
+
+          {/* Distressed rubber-stamp ink mask: white = visible ink, black = realistic missing-ink gaps */}
+          <mask id={maskId}>
+            <rect x="0" y="0" width="220" height="220" fill="white" />
+            {/* Missing ink patches along outer scalloped border & rings */}
+            <ellipse cx="168" cy="48" rx="9" ry="4" transform="rotate(35 168 48)" fill="black" />
+            <ellipse cx="182" cy="70" rx="6" ry="2.8" transform="rotate(55 182 70)" fill="black" />
+            <ellipse cx="50" cy="44" rx="7" ry="3" transform="rotate(-38 50 44)" fill="black" />
+            <ellipse cx="32" cy="88" rx="5" ry="2.5" transform="rotate(-75 32 88)" fill="black" />
+            <ellipse cx="44" cy="166" rx="8" ry="3.5" transform="rotate(42 44 166)" fill="black" />
+            <ellipse cx="174" cy="168" rx="10" ry="3.8" transform="rotate(-35 174 168)" fill="black" />
+            <ellipse cx="142" cy="195" rx="7" ry="3" transform="rotate(-18 142 195)" fill="black" />
+            <ellipse cx="78" cy="24" rx="6" ry="2.5" transform="rotate(14 78 24)" fill="black" />
+            <ellipse cx="198" cy="128" rx="5.5" ry="2.8" transform="rotate(80 198 128)" fill="black" />
+            {/* Fine dry-ink speckles & scratches across rings and center */}
+            <circle cx="155" cy="34" r="2.6" fill="black" />
+            <circle cx="162" cy="39" r="1.9" fill="black" />
+            <circle cx="192" cy="96" r="2.2" fill="black" />
+            <circle cx="186" cy="148" r="2.8" fill="black" />
+            <circle cx="162" cy="179" r="2.3" fill="black" />
+            <circle cx="96" cy="202" r="2.5" fill="black" />
+            <circle cx="62" cy="182" r="2.1" fill="black" />
+            <circle cx="24" cy="124" r="2.6" fill="black" />
+            <circle cx="38" cy="64" r="2.0" fill="black" />
+            <circle cx="122" cy="20" r="2.4" fill="black" />
+            <path
+              d="M 152 38 L 176 58 M 36 146 L 56 170 M 164 156 L 188 174 M 62 32 L 84 22"
+              stroke="black"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            {/* Subtle paper-grain breaks on center letter */}
+            <circle cx="96" cy="96" r="1.6" fill="black" />
+            <circle cx="126" cy="126" r="1.8" fill="black" />
+            <ellipse cx="114" cy="84" rx="3.2" ry="1.2" transform="rotate(-22 114 84)" fill="black" />
+            <ellipse cx="92" cy="134" rx="3.4" ry="1.3" transform="rotate(18 92 134)" fill="black" />
+          </mask>
+        </defs>
+
+        <g mask={`url(#${maskId})`} fill="currentColor" stroke="currentColor">
+          {/* Outer scalloped solid ring (donut via evenodd fill-rule) */}
+          <path
+            d={`${OUTER_SCALLOP} M 110,23 A 87,87 0 1,0 110,197 A 87,87 0 1,0 110,23 Z`}
+            fillRule="evenodd"
+            stroke="none"
+          />
+
+          {/* Inner thin ink ring separating scalloped rim and text band */}
+          <circle cx="110" cy="110" r="82" fill="none" strokeWidth="2.4" />
+
+          {/* Center medallion ring */}
+          <circle cx="110" cy="110" r="50" fill="none" strokeWidth="3.2" />
+
+          {/* Top curved "GRADE" */}
+          <text
+            stroke="none"
+            fontSize="19"
+            fontWeight="900"
+            letterSpacing="6"
+            fontFamily="Georgia, 'Times New Roman', serif"
+          >
+            <textPath href={`#${topArcId}`} startOffset="50%" textAnchor="middle">
+              GRADE
+            </textPath>
+          </text>
+
+          {/* Bottom curved "GRADE" */}
+          <text
+            stroke="none"
+            fontSize="19"
+            fontWeight="900"
+            letterSpacing="6"
+            fontFamily="Georgia, 'Times New Roman', serif"
+          >
+            <textPath href={`#${botArcId}`} startOffset="50%" textAnchor="middle">
+              GRADE
+            </textPath>
+          </text>
+
+          {/* Huge Bold Center Grade Letter */}
+          <text
+            x="110"
+            y="114"
+            textAnchor="middle"
+            dominantBaseline="central"
+            stroke="none"
+            fontSize={isTwoChar ? '74' : '90'}
+            fontWeight="900"
+            letterSpacing={isTwoChar ? '-4' : '0'}
+            fontFamily="Georgia, 'Times New Roman', serif"
+          >
+            {grade}
+          </text>
+        </g>
+      </svg>
     </div>
   );
 };
