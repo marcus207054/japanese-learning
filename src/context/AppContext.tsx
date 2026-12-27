@@ -23,6 +23,7 @@ import {
 } from '../services/firebase';
 
 const STORAGE_KEY = 'kotoba_dojo_progress_v2';
+const LAST_SYNCED_UID_KEY = 'kotoba_dojo_last_synced_uid_v1';
 
 function createInitialProgress(): UserProgress {
   const today = getTodayDateKey();
@@ -244,11 +245,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSyncStatus('syncing');
         try {
           const cloud = await loadCloudProgress(firebaseUser.uid);
-          if (cloud && cloud.updatedAt > progress.updatedAt) {
-            setProgress(normalizeProgressForToday({ ...createInitialProgress(), ...cloud }));
+          const lastSyncedUid = localStorage.getItem(LAST_SYNCED_UID_KEY);
+
+          if (cloud) {
+            // If this browser was already synced to this user, ALWAYS trust Cloud Firestore
+            // so Admin edits in Firebase Console immediately take effect on refresh!
+            if (lastSyncedUid === firebaseUser.uid || cloud.updatedAt >= progress.updatedAt) {
+              setProgress(normalizeProgressForToday({ ...createInitialProgress(), ...cloud }));
+            } else {
+              await saveCloudProgress(firebaseUser.uid, progress);
+            }
+          } else if (lastSyncedUid === firebaseUser.uid) {
+            // Document was explicitly deleted by Admin in Firebase Console -> reset local state!
+            const fresh = createInitialProgress();
+            setProgress(fresh);
+            await saveCloudProgress(firebaseUser.uid, fresh);
           } else {
+            // First-time sign-in migrating Guest local progress up to Cloud Firestore
             await saveCloudProgress(firebaseUser.uid, progress);
           }
+
+          localStorage.setItem(LAST_SYNCED_UID_KEY, firebaseUser.uid);
           setSyncError(null);
           setSyncStatus('synced');
         } catch (err) {
@@ -257,6 +274,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setSyncStatus('error');
         }
       } else {
+        localStorage.removeItem(LAST_SYNCED_UID_KEY);
         setSyncStatus('local');
       }
     });
