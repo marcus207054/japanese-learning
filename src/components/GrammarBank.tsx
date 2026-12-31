@@ -26,6 +26,7 @@ import { JLPTLevel } from '../types';
 import { useApp } from '../context/AppContext';
 import { AudioButton } from './AudioButton';
 import { TenseGuideCard } from './TenseGuideCard';
+import { GrammarSentenceAnimator } from './GrammarSentenceAnimator';
 
 type BankTab = 'grammar' | 'tense-rules';
 
@@ -330,6 +331,8 @@ export const GrammarBank: React.FC = () => {
                         {gp.pattern}
                       </div>
                       <p className="text-xs leading-relaxed opacity-85">{gp.explanation}</p>
+
+                      <GrammarSentenceAnimator grammarPoint={gp} />
 
                       {gp.pitfall && (
                         <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-1.5">

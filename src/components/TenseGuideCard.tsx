@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, BookOpen } from 'lucide-react';
 import { ConjugationFormKey } from '../types';
 import { DETAILED_TENSE_GUIDES } from '../data/tenseGuides';
+import { ConjugationAnimator } from './ConjugationAnimator';
 
 interface TenseGuideCardProps {
   formKey: ConjugationFormKey;
@@ -71,6 +72,9 @@ export const TenseGuideCard: React.FC<TenseGuideCardProps> = ({
           💡 核心口訣：{guide.howToDistinguish}
         </div>
       )}
+
+      {/* Interactive Step-by-Step Conjugation Animation */}
+      <ConjugationAnimator formKey={formKey} chapterOrder={chapterOrder} />
 
       {/* Different Verb / Adjective Groups Step-by-Step */}
       <div className="space-y-3">

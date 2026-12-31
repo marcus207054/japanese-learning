@@ -41,6 +41,7 @@ import { MixturePracticeGame } from './games/MixturePracticeGame';
 import { HandwritingGame } from './games/HandwritingGame';
 import { RpgBossBattle } from './games/RpgBossBattle';
 import { TenseGuideCard } from './TenseGuideCard';
+import { GrammarSentenceAnimator } from './GrammarSentenceAnimator';
 import {
   ChapterTestKind,
   clearSavedChapterTest,
@@ -474,10 +475,10 @@ export const LearningPath: React.FC = () => {
     return (
       <div
         key={ms.id}
-        className={`relative overflow-hidden rounded-2xl p-5 flex flex-col justify-between gap-3.5 transition-all border-2 border-dashed shadow-stationery ${
+        className={`relative overflow-hidden rounded-2xl p-5 flex flex-col justify-between gap-3.5 transition-all border-[3px] border-dashed shadow-stationery ${
           unlocked
-            ? 'bg-gradient-to-br from-amber-50 via-orange-50/80 to-rose-50/60 dark:from-amber-950/45 dark:via-ink-800 dark:to-rose-950/35 border-amber-500 hover:border-vermilion-500 hover:-translate-y-0.5'
-            : 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-500/40 opacity-80'
+            ? 'bg-gradient-to-br from-amber-50 via-orange-50/80 to-rose-50/60 dark:from-amber-950/45 dark:via-ink-800 dark:to-rose-950/35 border-orange-500 dark:border-amber-400 hover:border-vermilion-500 hover:-translate-y-0.5'
+            : 'bg-amber-50/50 dark:bg-amber-950/20 border-orange-500 dark:border-amber-500'
         }`}
       >
         {cardStamp && <GradeStamp grade={cardStamp} variant="overlay" size="md" />}
@@ -653,7 +654,7 @@ export const LearningPath: React.FC = () => {
         </button>
 
         {/* Milestone Header Card */}
-        <div className="relative overflow-hidden stationery-card p-6 border-2 border-dashed border-amber-500 bg-gradient-to-r from-amber-50/80 via-white to-orange-50/70 dark:from-amber-950/40 dark:via-ink-800 dark:to-orange-950/30 space-y-4">
+        <div className="relative overflow-hidden rounded-2xl shadow-stationery p-6 border-[3px] border-dashed border-orange-500 dark:border-amber-400 bg-gradient-to-r from-amber-50/85 via-white to-orange-50/75 dark:from-amber-950/45 dark:via-ink-800 dark:to-orange-950/35 space-y-4">
           <GradeStamp
             grade={
               trackOverallGrade ??
@@ -1243,12 +1244,13 @@ export const LearningPath: React.FC = () => {
             )}
 
           {selectedChapter.grammarPoints.map((gp) => (
-            <div key={gp.id} className="stationery-card p-6 space-y-3">
+            <div key={gp.id} className="stationery-card p-6 space-y-4">
               <h3 className="text-lg font-display font-bold">{gp.title}</h3>
               <div className="px-3 py-2 rounded-xl bg-indigojp-500/10 text-indigojp-700 dark:text-indigo-300 font-jp text-xs font-bold">
                 {gp.pattern}
               </div>
               <p className="text-sm opacity-90">{gp.explanation}</p>
+              <GrammarSentenceAnimator grammarPoint={gp} />
               <div className="space-y-2">
                 {gp.examples.map((ex, i) => (
                   <div
