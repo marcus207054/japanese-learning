@@ -54,7 +54,8 @@ export default async function handler(req: IncomingReq, res: OutgoingRes) {
         messages: [
           {
             role: 'system',
-            content: '你係專業香港日文老師，請嚴格回傳純 JSON 陣列（唔要 markdown code fence）。',
+            content:
+              '你係極度嚴謹嘅香港日文老師。出題時必須逐題將正確答案代入括號檢查：絕對不可有括號前後重複字詞，題目本身必須語境清晰無歧義（只有唯一合理答案），且所有題目情景互不重複。請嚴格回傳純 JSON 陣列（唔要 markdown code fence）。',
           },
           { role: 'user', content: prompt },
         ],
@@ -72,8 +73,13 @@ export default async function handler(req: IncomingReq, res: OutgoingRes) {
     };
     const text = data?.choices?.[0]?.message?.content ?? '[]';
     const cleaned = text.replace(/```json|```/g, '').trim();
-    const parsed = JSON.parse(cleaned);
-    return res.status(200).json({ questions: parsed });
+    const parsed = JSON.parse(cleaned) as unknown;
+    const questions = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { questions?: unknown }).questions)
+      ? (parsed as { questions: unknown[] }).questions
+      : [];
+    return res.status(200).json({ questions });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '未知錯誤';
     return res.status(500).json({ error: `後端生成題目失敗：${msg}` });
