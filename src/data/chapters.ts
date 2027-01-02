@@ -30,7 +30,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第1課：自己紹介と基本動詞（です・ます・ません）',
     subtitle: '掌握人稱、寒暄語、核心生存名詞同第一批高頻動詞，即刻用 です／ます／ません 造句！',
     color: 'from-rose-500 to-orange-500',
-    bossName: '入門門番・武士貓', bossEmoji: '🐱‍👤',
+    bossName: '入門鳥居・禮貌語番人', bossEmoji: '⛩️',
     newForms: ['dictionary', 'masu', 'masen'],
     grammarPoints: [
       {
@@ -67,7 +67,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第2課：時間・数字と過去形（ました・ませんでした）',
     subtitle: '精通時間、星期、日期、量詞，並用 ました／ませんでした 表達過去發生嘅事。',
     color: 'from-orange-500 to-amber-500',
-    bossName: '時計妖怪・時針丸', bossEmoji: '⏰',
+    bossName: '和曆時光・過去式守衛', bossEmoji: '🗓️',
     newForms: ['mashita', 'masendeshita'],
     grammarPoints: [
       {
@@ -95,7 +95,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第3課：場所・交通と存在（に vs で）',
     subtitle: '徹底分清「に（存在／目的地）」同「で（動作地點／交通工具）」，講清楚物件同人喺邊度。',
     color: 'from-amber-500 to-yellow-500',
-    bossName: '新宿迷宮站長', bossEmoji: '🚉',
+    bossName: '新幹線站長・方位達人', bossEmoji: '🚄',
     newForms: [],
     grammarPoints: [
       {
@@ -123,7 +123,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第4課：い形容詞の活用（くない・かった）',
     subtitle: '掌握所有 N5 い形容詞嘅肯定、否定（くない）、過去（かった）同例外字「いい → よかった」！',
     color: 'from-lime-500 to-emerald-500',
-    bossName: '美食評論大魔王', bossEmoji: '🍜',
+    bossName: '屋台拉麵・味覺品評師', bossEmoji: '🍜',
     newForms: [],
     grammarPoints: [
       {
@@ -151,7 +151,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第5課：な形容詞と副詞（きれい・有名・あまり）',
     subtitle: '攻克「きれい／有名／嫌い」等陷阱 な形容詞，配搭「とても・あまり・ぜんぜん」講得更自然。',
     color: 'from-emerald-500 to-teal-500',
-    bossName: '偽裝狐仙・綺麗狐', bossEmoji: '🦊',
+    bossName: '櫻花庭園・雅語評審', bossEmoji: '🌸',
     newForms: [],
     grammarPoints: [
       {
@@ -179,7 +179,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第6課：語彙特訓（食事・買い物・服）',
     subtitle: '無新文法壓力！專心吸收日本餐廳點餐、超市買嘢、服飾尺碼高頻詞彙，提升閱讀速度！',
     color: 'from-teal-500 to-cyan-500',
-    bossName: '百貨店看板娘', bossEmoji: '🛍️',
+    bossName: '商店街・和風生活達人', bossEmoji: '🍱',
     isVocabOnly: true,
     newForms: [],
     grammarPoints: [
@@ -198,7 +198,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第7課：動詞グループと「〜たい」',
     subtitle: '徹底分辨五段 vs 一段動詞（包括假一段 帰る・切る・入る），學識表達「好想…（たい形）」。',
     color: 'from-cyan-500 to-sky-500',
-    bossName: '願望精靈・鯛魚神', bossEmoji: '🎏',
+    bossName: '七夕願望・動詞分類師範', bossEmoji: '🎋',
     newForms: ['tai'],
     grammarPoints: [
       {
@@ -226,7 +226,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第8課：て形マスター（てください・ている・てもいい）',
     subtitle: '日文文法心臟！熟背五段音變口訣同「行く→行って」，一次解鎖四大必考 て形句型。',
     color: 'from-sky-500 to-blue-500',
-    bossName: '音變雷神・て形將軍', bossEmoji: '⚡',
+    bossName: '風鈴音變・て形師範', bossEmoji: '🎐',
     newForms: ['te'],
     grammarPoints: [
       {
@@ -254,7 +254,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第9課：普通形（ない・た・なかった・たことがある）',
     subtitle: '解鎖口語普通形，同時掌握「〜ないでください（唔好…）」同「〜たことがある（曾經試過）」。',
     color: 'from-blue-500 to-indigo-500',
-    bossName: '口語浪人・普通武士', bossEmoji: '🥷',
+    bossName: '茶室對話・普通形達人', bossEmoji: '🍵',
     newForms: ['nai', 'ta', 'nakatta'],
     grammarPoints: [
       {
@@ -281,7 +281,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第10課：比較・理由・逆接（より・一番・から・けど）',
     subtitle: '新 N5 核心文法！學識比較兩個事物、講「最鍾意」、交代原因（〜から）同轉折（〜が／けど）。',
     color: 'from-indigo-500 to-violet-500',
-    bossName: '天秤判官・比較鬼', bossEmoji: '⚖️',
+    bossName: '富士山巔・比較論辯師', bossEmoji: '🗻',
     newForms: [],
     grammarPoints: [
       {
@@ -308,7 +308,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第11課：時間順序と名詞化（前に・てから・たり・のが好き）',
     subtitle: 'N5 文法壓軸！串連動作前後順序、列舉活動（〜たり〜たり）、同將動詞變名詞（〜のが好き）。',
     color: 'from-violet-500 to-purple-500',
-    bossName: '時間織布師', bossEmoji: '🧵',
+    bossName: '和紙繪卷・時序紀錄官', bossEmoji: '📜',
     newForms: [],
     grammarPoints: [
       {
@@ -335,7 +335,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第12課：語彙特訓（趣味・自然・N5総復習）',
     subtitle: 'N5 畢業衝刺！無新文法壓力，掃清興趣運動、大自然天氣生字，打贏 N5 終極 Boss 邁向 N4！',
     color: 'from-purple-500 to-fuchsia-600',
-    bossName: 'N5 最終守護者・達摩王', bossEmoji: '👺',
+    bossName: '四季楓庭・N5 總結師範', bossEmoji: '🍁',
     isVocabOnly: true,
     newForms: [],
     grammarPoints: [
@@ -356,7 +356,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第13課：可能形と「〜ようになる」（N4開幕）',
     subtitle: '正式進入 JLPT N4！掌握可能形、可能否定形同能力變化「〜ようになる」。',
     color: 'from-indigo-600 to-blue-600',
-    bossName: '能力試煉官・天狗', bossEmoji: '🦅',
+    bossName: '武道修煉・可能形師範', bossEmoji: '🥋',
     newForms: ['potential', 'potentialNai'],
     grammarPoints: [
       {
@@ -383,7 +383,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第14課：意向形・ましょう・ようと思う',
     subtitle: '學識朋友邀請（行こう！）、禮貌提議（行きましょう）同表達打算（〜ようと思っている）。',
     color: 'from-blue-600 to-cyan-600',
-    bossName: '行程大師・鶴仙人', bossEmoji: '🦢',
+    bossName: '花火之約・意向計劃師', bossEmoji: '🎆',
     newForms: ['volitional', 'mashou'],
     grammarPoints: [
       {
@@ -409,7 +409,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第15課：授受表現（てあげる・てもらう・てくれる）',
     subtitle: '搞清「邊個幫邊個」：掌握 あげる・もらう・くれる 同埋超實用嘅 てあげる／てもらう／てくれる！',
     color: 'from-teal-600 to-emerald-600',
-    bossName: '禮尚往來・招財貓王', bossEmoji: '🧧',
+    bossName: '贈禮和風・授受禮儀師', bossEmoji: '🎁',
     newForms: [],
     grammarPoints: [
       {
@@ -437,7 +437,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第16課：て形補助動詞（てみる・てしまう・ていく・てくる）',
     subtitle: '新 N4 必考文法！表達「試下做」「唔小心／完全做晒」「今後持續變化／由過去延續到而家」。',
     color: 'from-emerald-600 to-green-600',
-    bossName: '變化魔法師・狐火', bossEmoji: '🔥',
+    bossName: '書道筆法・補助動詞師範', bossEmoji: '🖌️',
     newForms: [],
     grammarPoints: [
       {
@@ -464,7 +464,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第17課：語彙特訓（旅行・交通・健康・病院）',
     subtitle: 'N4 中場喘息！無新文法壓力，專攻日本自由行交通、酒店、睇醫生同身體健康高頻 N4 生字！',
     color: 'from-cyan-600 to-teal-600',
-    bossName: '旅途守護犬・忠犬八公', bossEmoji: '🐕',
+    bossName: '溫泉旅宿・旅途健康達人', bossEmoji: '♨️',
     isVocabOnly: true,
     newForms: [],
     grammarPoints: [
@@ -483,7 +483,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第18課：自他動詞ペアと「てある・ておく」',
     subtitle: '成對攻破 N4 必考自他動詞（壊れる/壊す、治る/治す），掌握「てある（人為狀態）」同「ておく（預先準備）」。',
     color: 'from-violet-600 to-purple-600',
-    bossName: '鏡像雙子・自他鬼', bossEmoji: '🪞',
+    bossName: '和室提燈・自他狀態師', bossEmoji: '🏮',
     newForms: [],
     grammarPoints: [
       {
@@ -509,7 +509,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第19課：引用と疑問文の埋め込み（と思う・かどうか・〜か）',
     subtitle: '新 N4 核心！學識表達意見（〜と思います）、轉述人哋講嘅嘢（〜と言っていました）同「是否…（〜かどうか）」。',
     color: 'from-purple-600 to-fuchsia-600',
-    bossName: '八卦傳話鴉', bossEmoji: '🐦‍⬛',
+    bossName: '赤色郵筒・傳言引用官', bossEmoji: '📮',
     newForms: [],
     grammarPoints: [
       {
@@ -536,7 +536,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第20課：推量・伝聞・様態（そうだ・ようだ・かもしれない・はずだ）',
     subtitle: 'N4 最關鍵區分！徹底分清「睇落似（ます形+そうだ）」vs「聽講（普通形+そうだ）」、ようだ、かもしれない 同 はずだ！',
     color: 'from-fuchsia-600 to-pink-600',
-    bossName: '占卜預言師・水晶貓', bossEmoji: '🔮',
+    bossName: '晴雨觀象・推測預報官', bossEmoji: '⛅',
     newForms: [],
     grammarPoints: [
       {
@@ -564,7 +564,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第21課：条件形と接続表現（ば・たら・なら・と・とき・ながら・のに・ので）',
     subtitle: '一次打通所有日文條件句（ば・たら・なら・と）同核心連接詞（とき・ながら・のに・ので）！',
     color: 'from-pink-600 to-rose-600',
-    bossName: '命運岔路・陰陽師', bossEmoji: '☯️',
+    bossName: '鐵道分岔・條件句領航員', bossEmoji: '🛤️',
     newForms: ['conditionalBa', 'conditionalTara'],
     grammarPoints: [
       {
@@ -592,7 +592,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第22課：義務・難易・過度・決定（なければいけない・やすい・すぎる・ことにする）',
     subtitle: '掌握「必須要做」「好易／好難做」「太過…」「為咗…」同「決定做／被決定」五大 N4 高頻句型！',
     color: 'from-rose-600 to-red-600',
-    bossName: '規則鐵面官', bossEmoji: '🏛️',
+    bossName: '古城規律・決斷監察官', bossEmoji: '🏯',
     newForms: ['obligation'],
     grammarPoints: [
       {
@@ -619,7 +619,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第23課：受け身・使役・使役受け身',
     subtitle: '征服 N4 變化最長嘅三大語態：俾人做（被動）、叫／准人做（使役）、被迫去做（使役被動）！',
     color: 'from-amber-600 to-red-600',
-    bossName: '三頭龍・語態霸主', bossEmoji: '🐉',
+    bossName: '歌舞伎座・立場語態師範', bossEmoji: '🎭',
     newForms: ['passive', 'causative', 'causativePassive'],
     grammarPoints: [
       {
@@ -645,7 +645,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     jpTitle: '第24課：命令形・禁止形・敬語（N4最終決戰）',
     subtitle: '最後大關！精通命令形、禁止形（〜な）、尊敬語／謙讓語同社會職場詞彙，完勝 JLPT N4！',
     color: 'from-yellow-500 to-amber-600',
-    bossName: 'N4 終極師範・大天狗王', bossEmoji: '👑',
+    bossName: '正裝敬語・N4 終極師範', bossEmoji: '👘',
     newForms: ['imperative', 'prohibitive'],
     grammarPoints: [
       {

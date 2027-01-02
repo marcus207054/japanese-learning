@@ -41,8 +41,8 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: '階段大考 I：基礎句型、助詞與形容詞',
     shortTitle: '階段大考 I（第1–5課）',
     subtitle: '總結第 1–5 課全部名詞句、基礎助詞、時間、存在與 い／な形容詞！',
-    bossName: '基礎試煉官・白虎',
-    bossEmoji: '🐯',
+    bossName: '初段花札・基礎檢定官',
+    bossEmoji: '🎴',
     color: 'from-amber-500 to-orange-500',
     tracks: [
       {
@@ -64,8 +64,8 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: '階段大考 II：N5 動詞活用核心',
     shortTitle: '階段大考 II（第6–9 / 1–9課）',
     subtitle: '檢驗五段／一段分辨、たい形、て形與普通形，可選聚焦第 6–9 課或累積第 1–9 課！',
-    bossName: '活用大將軍・雷獅',
-    bossEmoji: '🦁',
+    bossName: '和扇流轉・活用檢定官',
+    bossEmoji: '🪭',
     color: 'from-amber-500 to-rose-500',
     tracks: [
       {
@@ -96,7 +96,7 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: 'N5 卒業綜合總大考',
     shortTitle: 'N5 卒業總考（第10–12 / 全N5）',
     subtitle: 'N5 終極大檢閱！可先考第 10–12 課聚焦試，再挑戰全 N5（第 1–12 課）50 題總考！',
-    bossName: 'N5 總師範・紅蓮達摩',
+    bossName: 'N5 卒業祭・道場總師範',
     bossEmoji: '🏮',
     color: 'from-orange-500 to-red-600',
     tracks: [
@@ -128,8 +128,8 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: '階段大考 III：可能・意向・授受與補助動詞',
     shortTitle: '階段大考 III（第13–16 / 1–16課）',
     subtitle: 'N4 前半段大考！可聚焦第 13–16 課或累積第 1–16 課跨級總檢閱！',
-    bossName: 'N4 進階門神・青龍',
-    bossEmoji: '🐲',
+    bossName: '鯉躍龍門・N4 前段檢定官',
+    bossEmoji: '🎏',
     color: 'from-amber-500 to-indigo-600',
     tracks: [
       {
@@ -160,8 +160,8 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: '階段大考 IV：自他・引用・推測與條件句',
     shortTitle: '階段大考 IV（第17–21 / 1–21課）',
     subtitle: '攻克 N4 最核心文法群！支援第 17–21 課聚焦試同第 1–21 課大累積總考！',
-    bossName: '文法迷宮主宰・九尾狐',
-    bossEmoji: '🦊',
+    bossName: '列島縱橫・文法總檢定官',
+    bossEmoji: '🗾',
     color: 'from-fuchsia-600 to-amber-500',
     tracks: [
       {
@@ -192,8 +192,8 @@ export const MILESTONE_EXAMS: MilestoneExamDef[] = [
     title: 'N4 卒業終極總大考',
     shortTitle: 'N4 終極總考（第22–24 / 全24課）',
     subtitle: '言葉道場最高段位試煉！可考第 22–24 課或橫跨全 24 課 1,571 詞終極總考！',
-    bossName: '道場大宗師・黃金天狗',
-    bossEmoji: '👑',
+    bossName: '免許皆傳・言葉道場大宗師',
+    bossEmoji: '🎌',
     color: 'from-yellow-500 to-red-600',
     tracks: [
       {
