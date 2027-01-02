@@ -59,14 +59,16 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen w-full overflow-x-clip washi-grid flex flex-col">
       <Navbar activeView={activeView} onNavigate={handleNavigate} />
       <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
-        {activeView === 'dashboard' && <Dashboard onNavigate={handleNavigate} />}
-        {activeView === 'kana' && <KanaDojo />}
-        {activeView === 'path' && <LearningPath />}
-        {activeView === 'vocab' && <VocabExplorer />}
-        {activeView === 'grammar' && <GrammarBank />}
-        {activeView === 'conjugation' && <ConjugationDojo />}
-        {activeView === 'mistakes' && <MistakeBank />}
-        {activeView === 'jlpt' && <JLPTCenter />}
+        <div key={activeView} className="animate-tab-in">
+          {activeView === 'dashboard' && <Dashboard onNavigate={handleNavigate} />}
+          {activeView === 'kana' && <KanaDojo />}
+          {activeView === 'path' && <LearningPath />}
+          {activeView === 'vocab' && <VocabExplorer />}
+          {activeView === 'grammar' && <GrammarBank />}
+          {activeView === 'conjugation' && <ConjugationDojo />}
+          {activeView === 'mistakes' && <MistakeBank />}
+          {activeView === 'jlpt' && <JLPTCenter />}
+        </div>
       </main>
       <footer className="border-t border-washi-200 dark:border-ink-700 py-4 px-4 text-center text-xs opacity-65">
         ことば道場（言葉道場）· 50音直上 JLPT N4 廣東話版 · 零成本 Web Speech 日文發音 · Firebase 雲端同步＋訪客模式

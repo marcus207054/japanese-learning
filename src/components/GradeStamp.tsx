@@ -154,7 +154,7 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
         className={`${
           variant === 'overlay'
             ? `pointer-events-none select-none absolute z-0 ${overlayOpacityClass} rotate-6`
-            : 'relative inline-flex items-center justify-center select-none shrink-0 rotate-3 drop-shadow-sm'
+            : 'relative inline-flex items-center justify-center select-none shrink-0 rotate-3 drop-shadow-sm animate-stamp-slam'
         } ${wrapperSizeClass} ${inkCls} ${className}`}
       >
         <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible">
@@ -235,7 +235,7 @@ export const GradeStamp: React.FC<GradeStampProps> = ({
       className={`${
         variant === 'overlay'
           ? `pointer-events-none select-none absolute z-0 ${overlayOpacityClass} -rotate-12`
-          : 'relative inline-flex items-center justify-center select-none shrink-0 -rotate-6 drop-shadow-sm'
+          : 'relative inline-flex items-center justify-center select-none shrink-0 -rotate-6 drop-shadow-sm animate-stamp-slam'
       } ${wrapperSizeClass} ${inkCls} ${className}`}
     >
       <svg

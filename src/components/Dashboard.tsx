@@ -62,7 +62,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               </div>
               <div className="h-3 rounded-full bg-washi-200 dark:bg-ink-900 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-vermilion-500 to-amber-500 rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-vermilion-500 to-amber-500 rounded-full transition-all duration-700 xp-bar-shine"
                   style={{ width: `${rank.progressPercent}%` }}
                 />
               </div>
@@ -71,23 +71,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
           {/* Stat Pills */}
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 gap-3 shrink-0">
-            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700">
+            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 hover-lift">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400">
-                <Flame size={15} /> 連續打卡
+                <Flame size={15} className="animate-float" /> 連續打卡
               </div>
               <div className="text-2xl font-display font-bold mt-0.5">{progress.streak}日</div>
               <div className="text-[11px] opacity-70 flex items-center gap-1 mt-0.5">
                 <Shield size={11} className="text-cyan-500" /> {progress.streakFreezes} 張護盾
               </div>
             </div>
-            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700">
+            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 hover-lift">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-indigojp-600 dark:text-indigo-400">
                 <Trophy size={15} /> 最高連擊
               </div>
               <div className="text-2xl font-display font-bold mt-0.5">{progress.bestCombo}x</div>
               <div className="text-[11px] opacity-70 mt-0.5">{masteredCount} 個熟手詞彙</div>
             </div>
-            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700">
+            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 hover-lift">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-matcha-600 dark:text-matcha-500">
                 <Compass size={15} /> 通關單元
               </div>
@@ -96,7 +96,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               </div>
               <div className="text-[11px] opacity-70 mt-0.5">已擊敗 Boss</div>
             </div>
-            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700">
+            <div className="p-3.5 rounded-2xl bg-washi-100 dark:bg-ink-900 border border-washi-200 dark:border-ink-700 hover-lift">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
                 <ShieldAlert size={15} /> 錯題庫
               </div>

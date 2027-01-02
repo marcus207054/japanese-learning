@@ -72,6 +72,7 @@ export const KanaDojo: React.FC = () => {
   const [compareQuery, setCompareQuery] = useState('');
   const [chartPickMode, setChartPickMode] = useState(false);
   const [playingCompareId, setPlayingCompareId] = useState<string | null>(null);
+  const [tappedKana, setTappedKana] = useState<string | null>(null);
   const comparePlayRunRef = useRef(0);
 
   const [drillScript, setDrillScript] = useState<'hiragana' | 'katakana' | 'mixed'>('mixed');
@@ -337,7 +338,8 @@ export const KanaDojo: React.FC = () => {
             )}
 
             <div
-              className={`grid gap-2.5 ${
+              key={`${group}-${script}`}
+              className={`grid gap-2.5 animate-tab-in ${
                 group === 'yoon'
                   ? 'grid-cols-3 sm:grid-cols-6'
                   : 'grid-cols-5 sm:grid-cols-5 md:grid-cols-10'
@@ -345,14 +347,21 @@ export const KanaDojo: React.FC = () => {
             >
               {chartList.map((k) => {
                 const isSelected = compareIds.includes(k.hiragana);
+                const isTapped = tappedKana === k.hiragana;
                 return (
                   <button
                     key={`${k.hiragana}-${k.romaji}`}
                     onClick={() => {
                       speakJapanese(k.hiragana, progress.preferences.speechRate);
+                      setTappedKana(k.hiragana);
+                      window.setTimeout(() => {
+                        setTappedKana((curr) => (curr === k.hiragana ? null : curr));
+                      }, 320);
                       if (chartPickMode) toggleCompareKana(k.hiragana);
                     }}
-                    className={`group p-3 rounded-2xl border transition-all flex flex-col items-center justify-center relative ${
+                    className={`group p-3 rounded-2xl border transition-all duration-150 hover:-translate-y-1 hover:shadow-md active:scale-90 flex flex-col items-center justify-center relative ${
+                      isTapped ? 'animate-pop ring-2 ring-vermilion-500/60' : ''
+                    } ${
                       isSelected && chartPickMode
                         ? 'bg-indigojp-500/15 border-indigojp-500 ring-2 ring-indigojp-500/30'
                         : 'bg-washi-50 dark:bg-ink-900 border-washi-200 dark:border-ink-700 hover:border-vermilion-500 hover:bg-vermilion-500/5'

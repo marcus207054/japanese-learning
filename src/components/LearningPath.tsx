@@ -228,15 +228,22 @@ export const LearningPath: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePop);
   }, []);
 
+  const returnToRoadmap = () => {
+    setTheaterFullscreen(false);
+    setActiveBattle(null);
+    setSelectedMilestone(null);
+    setSelectedChapter(null);
+    window.history.replaceState({ view: 'path', chapterId: null }, '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const goBackStep = () => {
-    if (window.history.length > 1) {
-      window.history.back();
-    } else if (theaterFullscreen) {
+    if (theaterFullscreen) {
       setTheaterFullscreen(false);
     } else if (activeBattle) {
       setActiveBattle(null);
     } else {
-      setSelectedChapter(null);
+      returnToRoadmap();
     }
   };
 
@@ -317,7 +324,7 @@ export const LearningPath: React.FC = () => {
       <div
         key={ch.id}
         className={`relative overflow-hidden stationery-card p-5 flex flex-col justify-between gap-3.5 transition-all ${
-          !unlocked ? 'opacity-80' : 'hover:border-vermilion-500 hover:-translate-y-0.5'
+          !unlocked ? 'opacity-80' : 'hover:border-vermilion-500 hover-lift'
         }`}
       >
         {unitStampValue && (
@@ -477,7 +484,7 @@ export const LearningPath: React.FC = () => {
         key={ms.id}
         className={`relative overflow-hidden rounded-2xl p-5 flex flex-col justify-between gap-3.5 transition-all border-[3px] border-dashed shadow-stationery ${
           unlocked
-            ? 'bg-gradient-to-br from-amber-50 via-orange-50/80 to-rose-50/60 dark:from-amber-950/45 dark:via-ink-800 dark:to-rose-950/35 border-orange-500 dark:border-amber-400 hover:border-vermilion-500 hover:-translate-y-0.5'
+            ? 'bg-gradient-to-br from-amber-50 via-orange-50/80 to-rose-50/60 dark:from-amber-950/45 dark:via-ink-800 dark:to-rose-950/35 border-orange-500 dark:border-amber-400 hover:border-vermilion-500 hover-lift'
             : 'bg-amber-50/50 dark:bg-amber-950/20 border-orange-500 dark:border-amber-500'
         }`}
       >
@@ -1027,10 +1034,10 @@ export const LearningPath: React.FC = () => {
     <div className="space-y-6 animate-pop">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
-          onClick={goBackStep}
-          className="text-xs font-bold inline-flex items-center gap-1.5 opacity-75 hover:opacity-100"
+          onClick={returnToRoadmap}
+          className="text-xs font-bold inline-flex items-center gap-1.5 opacity-75 hover:opacity-100 hover:-translate-x-0.5 transition-all"
         >
-          <ArrowLeft size={15} /> 返回上一步
+          <ArrowLeft size={15} /> 返回 24 課學習路線
         </button>
         {cumulativePool && (
           <span className="text-xs font-bold px-3 py-1 rounded-full bg-matcha-500/10 text-matcha-700 dark:text-matcha-400">
@@ -1059,7 +1066,7 @@ export const LearningPath: React.FC = () => {
         />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-washi-100 dark:bg-ink-900 flex items-center justify-center text-3xl border border-washi-200 dark:border-ink-700">
+            <div className="w-14 h-14 rounded-2xl bg-washi-100 dark:bg-ink-900 flex items-center justify-center text-3xl border border-washi-200 dark:border-ink-700 animate-float">
               {selectedChapter.bossEmoji}
             </div>
             <div>
@@ -1095,28 +1102,54 @@ export const LearningPath: React.FC = () => {
             { id: 'tense-learn', label: '🧠 文法與時態課堂' },
             { id: 'arcade', label: '🎮 5大互動遊戲練習' },
             { id: 'test', label: allTestsDone ? '✅ 全部測驗已通過' : '⚔️ 通關測驗與 Boss 戰' },
-          ] as const).map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setTab(t.id);
-                pushPathStep(selectedChapter.id, t.id, false, false);
-              }}
-              className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                tab === t.id
-                  ? 'bg-vermilion-500 text-white shadow-arcade'
-                  : 'bg-washi-100 dark:bg-ink-900 hover:bg-washi-200/80 dark:hover:bg-ink-700'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          ] as const).map((t) => {
+            const isTestTab = t.id === 'test';
+            const isActive = tab === t.id;
+            const tabClass = isTestTab
+              ? allTestsDone
+                ? isActive
+                  ? 'bg-emerald-600 text-white shadow-arcade ring-2 ring-emerald-400/50'
+                  : 'bg-emerald-500/15 border-2 border-emerald-500/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                : isActive
+                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-arcade ring-2 ring-amber-400/60'
+                : 'bg-gradient-to-r from-amber-500/15 to-rose-500/15 dark:from-amber-500/20 dark:to-rose-500/20 border-2 border-amber-500 dark:border-amber-400 text-amber-800 dark:text-amber-200 hover:from-amber-500/25 hover:to-rose-500/25 animate-pulse-glow'
+              : isActive
+              ? 'bg-ink-900 dark:bg-washi-50 text-white dark:text-ink-900 shadow-sm'
+              : 'bg-washi-100 dark:bg-ink-900 hover:bg-washi-200/80 dark:hover:bg-ink-700';
+
+            return (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  window.history.replaceState(
+                    { view: 'path', chapterId: selectedChapter.id, tab: t.id, inBattle: false, fullscreen: false },
+                    ''
+                  );
+                }}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold flex flex-wrap items-center justify-center gap-1.5 transition-all active:scale-95 ${tabClass}`}
+              >
+                <span>{t.label}</span>
+                {isTestTab && !allTestsDone && (
+                  <span
+                    className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-white/25 text-white'
+                        : 'bg-amber-500 text-white'
+                    }`}
+                  >
+                    🔑 解鎖必過
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* TAB 1: VOCAB LEARN (WITH UNIT-SCOPED ROMAJI/KANA/CANTONESE SEARCH BAR) */}
       {tab === 'vocab-learn' && (
-        <div className="space-y-4">
+        <div key="tab-vocab" className="space-y-4 animate-tab-in">
           <div className="stationery-card p-4 flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:flex-1 min-w-0">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
@@ -1191,7 +1224,7 @@ export const LearningPath: React.FC = () => {
 
       {/* TAB 2: TENSE & GRAMMAR LEARN — FULL STEP-BY-STEP TRANSFORMATION GUIDES */}
       {tab === 'tense-learn' && (
-        <div className="space-y-5">
+        <div key="tab-tense" className="space-y-5 animate-tab-in">
           {selectedChapter.newForms.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-display font-bold text-vermilion-500">
@@ -1286,7 +1319,7 @@ export const LearningPath: React.FC = () => {
           className={
             theaterFullscreen
               ? 'fixed inset-0 z-50 bg-washi-50 dark:bg-ink-900 p-4 md:p-6 overflow-y-auto flex flex-col gap-4'
-              : 'space-y-4'
+              : 'space-y-4 animate-tab-in'
           }
         >
           <div className="stationery-card p-4 flex flex-wrap items-center justify-between gap-3">
@@ -1369,7 +1402,7 @@ export const LearningPath: React.FC = () => {
 
       {/* TAB 4: STRICT ALL-TESTS-PASSED GATEKEEPING */}
       {tab === 'test' && (
-        <div className="space-y-4">
+        <div key="tab-test" className="space-y-4 animate-tab-in">
           <div className="stationery-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
             <div className="space-y-1">
               <div>
