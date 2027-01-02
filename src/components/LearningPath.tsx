@@ -23,7 +23,7 @@ import {
   getVocabForChapterOnly,
 } from '../data/chapters';
 import { getChapterTenseTestPlan } from '../data/grammarDrills';
-import { MILESTONE_EXAMS, MilestoneExamDef, MilestoneTrackDef } from '../data/milestones';
+import { MILESTONE_EXAMS, MilestoneExamDef, MilestoneStageDef, MilestoneTrackDef } from '../data/milestones';
 import { FORM_META_MAP, posBadgeLabel } from '../utils/conjugationEngine';
 import {
   DynamicQuestion,
@@ -51,7 +51,7 @@ import {
 import { getRomajiKanaPreview, matchesVocabSearch } from '../utils/japaneseSearch';
 import { calculateUnitAverageGrade } from '../utils/gradingEngine';
 import { GradeStamp } from './GradeStamp';
-import { PartOfSpeech } from '../types';
+import { PartOfSpeech, TestGrade } from '../types';
 
 type ChapterTab = 'vocab-learn' | 'tense-learn' | 'arcade' | 'test';
 type ArcadeKind = 'mixture' | 'word-drop' | 'speed-match' | 'tile' | 'audio-sniper' | 'handwriting';
@@ -68,7 +68,6 @@ export const LearningPath: React.FC = () => {
 
   const [selectedChapter, setSelectedChapter] = useState<ChapterDefinition | null>(null);
   const [selectedMilestone, setSelectedMilestone] = useState<MilestoneExamDef | null>(null);
-  const [selectedTrackId, setSelectedTrackId] = useState<string>('');
   const [tab, setTab] = useState<ChapterTab>('vocab-learn');
   const [practiceFocus, setPracticeFocus] = useState<PracticeFocus>('mixed');
   const [arcadeKind, setArcadeKind] = useState<ArcadeKind>('mixture');
@@ -439,6 +438,56 @@ export const LearningPath: React.FC = () => {
     );
   };
 
+  const getMilestoneStagesSummary = (ms: MilestoneExamDef) => {
+    const GRADE_SCORE: Record<TestGrade, number> = { 'A+': 4, A: 3, B: 2, C: 1, F: 0 };
+    const stageStates = ms.stages.map((st, idx) => {
+      const passed = Boolean(progress.chapterTestsPassed?.[st.storageId]?.[st.testKind]);
+      const grade = progress.chapterTestGrades?.[st.storageId]?.[st.testKind];
+      const saved = getSavedChapterTest(st.storageId, st.testKind);
+      const prevPassed =
+        idx === 0
+          ? true
+          : Boolean(
+              progress.chapterTestsPassed?.[ms.stages[idx - 1].storageId]?.[
+                ms.stages[idx - 1].testKind
+              ]
+            );
+      return {
+        stage: st,
+        passed,
+        grade,
+        saved,
+        isUnlocked: prevPassed,
+      };
+    });
+
+    const clearedCount = stageStates.filter((s) => s.passed).length;
+    const allCleared = clearedCount === stageStates.length && stageStates.length > 0;
+    const anyProgress = stageStates.some((s) => Boolean(s.passed || s.grade || s.saved?.idx));
+
+    let overallAvgGrade: TestGrade | null = null;
+    if (allCleared) {
+      const scores = stageStates.map((s) => GRADE_SCORE[s.grade ?? 'A']);
+      const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+      if (avg >= 3.7) overallAvgGrade = 'A+';
+      else if (avg >= 2.7) overallAvgGrade = 'A';
+      else if (avg >= 1.7) overallAvgGrade = 'B';
+      else overallAvgGrade = 'C';
+    }
+
+    return { stageStates, clearedCount, totalCount: stageStates.length, allCleared, anyProgress, overallAvgGrade };
+  };
+
+  const stageToTrack = (st: MilestoneStageDef, totalStages: number): MilestoneTrackDef => ({
+    id: st.storageId,
+    kind: st.stageNumber === totalStages ? 'overall' : 'recent',
+    label: `第 ${st.stageNumber} 關：${st.title}`,
+    fromChapterOrder: st.fromChapterOrder,
+    toChapterOrder: st.toChapterOrder,
+    questionCount: st.questionCount,
+    maxHearts: st.maxHearts,
+  });
+
   const renderMilestoneGridCard = (ms: MilestoneExamDef) => {
     const anchorCh = CHAPTERS.find((c) => c.order === ms.afterChapterOrder);
     const nextCh = CHAPTERS.find((c) => c.order === ms.afterChapterOrder + 1);
@@ -447,37 +496,11 @@ export const LearningPath: React.FC = () => {
         (nextCh && progress.unlockedUnitIds.includes(nextCh.id))
     );
 
-    // Primary track for the roadmap card stamp is the overall track (or only track)
-    const overallTrack = ms.tracks.find((t) => t.kind === 'overall') ?? ms.tracks[0];
-    const recentTrack = ms.tracks.find((t) => t.kind === 'recent');
-    const overallPassed = progress.chapterTestsPassed?.[overallTrack.id] ?? {};
-    const overallGrades = progress.chapterTestGrades?.[overallTrack.id];
-    const overallAvg = calculateUnitAverageGrade(overallGrades, false, overallPassed);
-
-    const recentPassed = recentTrack ? progress.chapterTestsPassed?.[recentTrack.id] ?? {} : null;
-    const recentGrades = recentTrack ? progress.chapterTestGrades?.[recentTrack.id] : undefined;
-    const recentAvg = recentTrack
-      ? calculateUnitAverageGrade(recentGrades, false, recentPassed ?? undefined)
-      : null;
-
-    const anyProgress = ms.tracks.some((t) => {
-      const p = progress.chapterTestsPassed?.[t.id];
-      const g = progress.chapterTestGrades?.[t.id];
-      return Boolean(
-        p?.vocab ||
-          p?.tense ||
-          p?.boss ||
-          g?.vocab ||
-          g?.tense ||
-          g?.boss ||
-          getSavedChapterTest(t.id, 'vocab')?.idx ||
-          getSavedChapterTest(t.id, 'tense')?.idx ||
-          getSavedChapterTest(t.id, 'boss')?.idx
-      );
-    });
+    const { stageStates, clearedCount, totalCount, allCleared, anyProgress, overallAvgGrade } =
+      getMilestoneStagesSummary(ms);
 
     const cardStamp =
-      overallAvg ?? recentAvg ?? (unlocked ? (anyProgress ? 'WIP' : 'PENDING') : null);
+      overallAvgGrade ?? (unlocked ? (anyProgress ? 'WIP' : 'PENDING') : null);
 
     return (
       <div
@@ -496,9 +519,9 @@ export const LearningPath: React.FC = () => {
             <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
               🏆 階段大考 {ms.order} · {ms.level}
             </span>
-            {overallAvg ? (
+            {allCleared ? (
               <span className="text-[11px] font-bold text-matcha-600 dark:text-matcha-400 flex items-center gap-0.5 shrink-0">
-                <CheckCircle2 size={13} /> 已過關
+                <CheckCircle2 size={13} /> 已全破
               </span>
             ) : unlocked ? (
               <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-0.5 shrink-0">
@@ -518,44 +541,38 @@ export const LearningPath: React.FC = () => {
 
           <p className="text-[11px] opacity-80 line-clamp-2">{ms.subtitle}</p>
 
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {ms.tracks.map((t) => (
+          {/* Mini Stage Ladder Progress Dots */}
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {stageStates.map((s) => (
               <span
-                key={t.id}
-                className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/80 dark:bg-ink-900/80 border border-amber-500/25"
+                key={s.stage.stageNumber}
+                className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
+                  s.passed
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                    : s.isUnlocked && unlocked
+                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-800 dark:text-amber-200'
+                    : 'bg-white/60 dark:bg-ink-900/60 border-washi-300 dark:border-ink-700 opacity-60'
+                }`}
               >
-                {t.kind === 'recent'
-                  ? `第${t.fromChapterOrder}–${t.toChapterOrder}課 (${t.questionCount}題)`
-                  : `第${t.fromChapterOrder}–${t.toChapterOrder}課 (${t.questionCount}題)`}
+                {s.passed ? `✓${s.stage.stageNumber}` : s.isUnlocked && unlocked ? `▶${s.stage.stageNumber}` : `🔒${s.stage.stageNumber}`}
               </span>
             ))}
+            <span className="text-[10px] font-bold opacity-75 ml-0.5">
+              ({clearedCount}/{totalCount} 關)
+            </span>
           </div>
-
-          {unlocked && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold pt-1">
-              {recentTrack && (
-                <span className="inline-flex items-center gap-1 opacity-85">
-                  聚焦 {recentAvg ? <GradeStamp grade={recentAvg} size="xs" /> : '○'}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 opacity-85">
-                {recentTrack ? '· ' : ''}總考 {overallAvg ? <GradeStamp grade={overallAvg} size="xs" /> : '○'}
-              </span>
-            </div>
-          )}
         </div>
 
         {unlocked ? (
           <button
             onClick={() => {
               setSelectedMilestone(ms);
-              setSelectedTrackId(ms.tracks[0].id);
               setAiError(null);
               pushPathStep(null, 'test', false, false);
             }}
             className="relative z-10 w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-vermilion-500 hover:opacity-95 text-white font-bold text-xs shadow-sm"
           >
-            進入階段大考（3主試＋AI）→
+            進入逐關闖關（{totalCount} 關＋AI）→
           </button>
         ) : (
           <div className="relative z-10 w-full py-2 rounded-xl border border-dashed border-amber-500/40 text-center text-[11px] font-bold opacity-70">
@@ -641,21 +658,45 @@ export const LearningPath: React.FC = () => {
   }
 
   // =========================================================================
-  // MILESTONE GRAND EXAM HUB (2-Track Switcher + 3 Main Tests + AI Challenge)
+  // MILESTONE GRAND EXAM HUB — SEQUENTIAL ONE-BY-ONE PROGRESSION LADDER + AI
   // =========================================================================
   if (selectedMilestone) {
-    const activeTrack =
-      selectedMilestone.tracks.find((t) => t.id === selectedTrackId) ?? selectedMilestone.tracks[0];
-    const tPassed = progress.chapterTestsPassed?.[activeTrack.id] ?? {};
-    const tGrades = progress.chapterTestGrades?.[activeTrack.id];
-    const trackOverallGrade = calculateUnitAverageGrade(tGrades, false, tPassed);
-    const trackAllDone = Boolean(tPassed.vocab && tPassed.tense && tPassed.boss);
+    const { stageStates, clearedCount, totalCount, allCleared, anyProgress, overallAvgGrade } =
+      getMilestoneStagesSummary(selectedMilestone);
+    const aiTrack: MilestoneTrackDef = {
+      id: selectedMilestone.aiStorageId,
+      kind: 'overall',
+      label: `AI 階段情景挑戰（第 ${selectedMilestone.aiFromChapterOrder}–${selectedMilestone.aiToChapterOrder} 課）`,
+      fromChapterOrder: selectedMilestone.aiFromChapterOrder,
+      toChapterOrder: selectedMilestone.aiToChapterOrder,
+      questionCount: 10,
+      maxHearts: 6,
+    };
+    const aiPassed = Boolean(progress.chapterTestsPassed?.[selectedMilestone.aiStorageId]?.ai);
+    const aiGrade = progress.chapterTestGrades?.[selectedMilestone.aiStorageId]?.ai;
+    const progressPct = Math.round((clearedCount / Math.max(1, totalCount)) * 100);
+
+    const ACCENT_BTN: Record<MilestoneStageDef['accent'], string> = {
+      emerald: 'bg-emerald-600 hover:bg-emerald-700',
+      indigo: 'bg-indigojp-500 hover:bg-indigojp-600',
+      orange: 'bg-orange-500 hover:bg-orange-600',
+      rose: 'bg-rose-600 hover:bg-rose-700',
+      vermilion: 'bg-vermilion-500 hover:bg-vermilion-600 shadow-arcade',
+    };
+
+    const ACCENT_BADGE: Record<MilestoneStageDef['accent'], string> = {
+      emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      indigo: 'bg-indigojp-500/15 text-indigojp-700 dark:text-indigo-300',
+      orange: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+      rose: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+      vermilion: 'bg-vermilion-500/15 text-vermilion-600 dark:text-vermilion-400',
+    };
 
     return (
-      <div className="space-y-6 animate-pop">
+      <div className="space-y-6 animate-tab-in max-w-4xl mx-auto">
         <button
           onClick={() => setSelectedMilestone(null)}
-          className="text-xs font-bold inline-flex items-center gap-1.5 opacity-75 hover:opacity-100"
+          className="text-xs font-bold inline-flex items-center gap-1.5 opacity-75 hover:opacity-100 hover:-translate-x-0.5 transition-all"
         >
           <ArrowLeft size={15} /> 返回 24 課學習路線
         </button>
@@ -663,210 +704,199 @@ export const LearningPath: React.FC = () => {
         {/* Milestone Header Card */}
         <div className="relative overflow-hidden rounded-2xl shadow-stationery p-6 border-[3px] border-dashed border-orange-500 dark:border-amber-400 bg-gradient-to-r from-amber-50/85 via-white to-orange-50/75 dark:from-amber-950/45 dark:via-ink-800 dark:to-orange-950/35 space-y-4">
           <GradeStamp
-            grade={
-              trackOverallGrade ??
-              (tPassed.vocab ||
-              tPassed.tense ||
-              tPassed.boss ||
-              getSavedChapterTest(activeTrack.id, 'vocab')?.idx ||
-              getSavedChapterTest(activeTrack.id, 'tense')?.idx ||
-              getSavedChapterTest(activeTrack.id, 'boss')?.idx
-                ? 'WIP'
-                : 'PENDING')
-            }
+            grade={overallAvgGrade ?? (anyProgress ? 'WIP' : 'PENDING')}
             variant="overlay"
             size="lg"
           />
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div
-                className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${selectedMilestone.color} text-white flex items-center justify-center text-3xl shadow-md shrink-0`}
-              >
-                {selectedMilestone.bossEmoji}
+          <div className="relative z-10 flex items-center gap-4">
+            <div
+              className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${selectedMilestone.color} text-white flex items-center justify-center text-3xl shadow-md shrink-0 animate-float`}
+            >
+              {selectedMilestone.bossEmoji}
+            </div>
+            <div>
+              <div className="text-xs font-black text-amber-700 dark:text-amber-300">
+                🏆 階段綜合大考 {selectedMilestone.order} · JLPT {selectedMilestone.level} · 逐關爬塔制
               </div>
-              <div>
-                <div className="text-xs font-black text-amber-700 dark:text-amber-300">
-                  🏆 階段綜合大考 {selectedMilestone.order} · JLPT {selectedMilestone.level}
-                </div>
-                <h1 className="text-xl md:text-2xl font-display font-bold">
-                  {selectedMilestone.title}
-                </h1>
-                <p className="text-xs opacity-80 mt-0.5">{selectedMilestone.subtitle}</p>
-              </div>
+              <h1 className="text-xl md:text-2xl font-display font-bold">
+                {selectedMilestone.title}
+              </h1>
+              <p className="text-xs opacity-80 mt-0.5">{selectedMilestone.subtitle}</p>
             </div>
           </div>
 
-          {/* Track Switcher (Recent 36Q vs Overall 50Q) */}
-          {selectedMilestone.tracks.length > 1 && (
-            <div className="relative z-10 flex flex-wrap gap-2 pt-2 border-t border-amber-500/20">
-              {selectedMilestone.tracks.map((tr) => {
-                const trPassed = progress.chapterTestsPassed?.[tr.id] ?? {};
-                const trGrades = progress.chapterTestGrades?.[tr.id];
-                const trAvg = calculateUnitAverageGrade(trGrades, false, trPassed);
-                const isSelected = tr.id === activeTrack.id;
-                return (
-                  <button
-                    key={tr.id}
-                    onClick={() => {
-                      setSelectedTrackId(tr.id);
-                      setAiError(null);
-                    }}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold border-2 inline-flex items-center gap-2 transition-all ${
-                      isSelected
-                        ? 'bg-ink-900 text-white dark:bg-washi-50 dark:text-ink-900 border-transparent shadow-sm'
-                        : 'bg-white/80 dark:bg-ink-900/80 border-amber-500/30 hover:border-vermilion-500'
+          {/* Ladder Progress Bar */}
+          <div className="relative z-10 pt-2 border-t border-amber-500/20 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span>
+                🗼 闖關進度：已通過 <strong>{clearedCount} / {totalCount}</strong> 關（必須順序過關先會解鎖下一關）
+              </span>
+              <span className={allCleared ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
+                {allCleared ? '✅ 全數通關！已蓋上總評印章' : `${progressPct}%`}
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-washi-200 dark:bg-ink-900 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-500 rounded-full transition-all duration-700 xp-bar-shine"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* VERTICAL ONE-BY-ONE PROGRESSION LADDER */}
+        <div className="relative space-y-4">
+          {stageStates.map(({ stage, passed, grade, saved, isUnlocked }, idx) => {
+            const isCurrentActive = isUnlocked && !passed;
+            const isLast = idx === stageStates.length - 1;
+            const trackObj = stageToTrack(stage, totalCount);
+
+            return (
+              <div key={`${stage.storageId}-${stage.testKind}-${stage.stageNumber}`} className="relative flex gap-3 sm:gap-4 items-stretch">
+                {/* Left Vertical Step Spine */}
+                <div className="flex flex-col items-center shrink-0 pt-5">
+                  <div
+                    className={`w-10 h-10 rounded-full font-display font-black text-sm flex items-center justify-center border-2 transition-all z-10 ${
+                      passed
+                        ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                        : isCurrentActive
+                        ? 'bg-gradient-to-br from-amber-500 to-vermilion-500 border-amber-400 text-white shadow-arcade animate-pulse-glow'
+                        : 'bg-washi-100 dark:bg-ink-900 border-washi-300 dark:border-ink-700 text-ink-700/50 dark:text-washi-300/40'
                     }`}
                   >
-                    <span>{tr.label}</span>
-                    {trAvg && <GradeStamp grade={trAvg} size="xs" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                    {passed ? <CheckCircle2 size={18} /> : isUnlocked ? stage.stageNumber : <Lock size={15} />}
+                  </div>
+                  {!isLast && (
+                    <div
+                      className={`w-1 flex-1 min-h-[24px] rounded-full mt-1.5 transition-colors ${
+                        passed
+                          ? 'bg-emerald-500/70'
+                          : 'bg-washi-200 dark:bg-ink-700'
+                      }`}
+                    />
+                  )}
+                </div>
+
+                {/* Right Stage Card (One-by-One Full Width) */}
+                <div
+                  className={`flex-1 relative overflow-hidden stationery-card p-5 sm:p-6 transition-all ${
+                    passed
+                      ? 'border-2 border-emerald-500/50'
+                      : isCurrentActive
+                      ? 'border-2 border-orange-500 dark:border-amber-400 shadow-md'
+                      : 'opacity-65 bg-washi-100/70 dark:bg-ink-900/60'
+                  }`}
+                >
+                  {isUnlocked && (
+                    <GradeStamp
+                      grade={grade ?? (saved?.idx ? 'WIP' : 'PENDING')}
+                      variant="overlay"
+                      size="lg"
+                    />
+                  )}
+
+                  <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+                        <span className={`px-2.5 py-0.5 rounded-full ${ACCENT_BADGE[stage.accent]}`}>
+                          {stage.badge}
+                        </span>
+                        <span className="text-[11px] font-bold opacity-70">
+                          第 {stage.fromChapterOrder}–{stage.toChapterOrder} 課 · {stage.questionCount} 題
+                        </span>
+                        {passed && (
+                          <span className="text-emerald-600 dark:text-emerald-400">✓ 已過關</span>
+                        )}
+                        {isCurrentActive && (
+                          <span className="text-orange-600 dark:text-amber-300">▶ 當前目標關卡</span>
+                        )}
+                      </div>
+
+                      <h3 className="text-base sm:text-lg font-display font-bold">
+                        {isLast ? `${selectedMilestone.bossEmoji} ` : ''}
+                        {stage.title}
+                      </h3>
+                      <p className="text-xs opacity-80 leading-relaxed">{stage.description}</p>
+                    </div>
+
+                    <div className="shrink-0 md:w-56">
+                      {isUnlocked ? (
+                        <button
+                          onClick={() =>
+                            requestStartMilestoneTest(
+                              selectedMilestone,
+                              trackObj,
+                              stage.testKind,
+                              stage.focus
+                            )
+                          }
+                          className={`w-full py-3 px-4 rounded-xl text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all active:scale-95 ${ACCENT_BTN[stage.accent]}`}
+                        >
+                          {isLast ? <Crown size={16} /> : <Swords size={15} />}
+                          {saved?.idx
+                            ? `繼續 (${saved.idx}/${saved.questions.length})`
+                            : passed
+                            ? `重考第 ${stage.stageNumber} 關`
+                            : `開始第 ${stage.stageNumber} 關 →`}
+                        </button>
+                      ) : (
+                        <div className="w-full py-2.5 px-3 rounded-xl border border-dashed border-washi-300 dark:border-ink-700 text-center text-xs font-bold opacity-75 flex items-center justify-center gap-1.5">
+                          <Lock size={14} />
+                          需先通過第 {stage.stageNumber - 1} 關
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        {/* Status Summary Bar */}
-        <div className="stationery-card p-4 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-          <span>
-            📌 目前軌道：<strong>{activeTrack.label}</strong>（涵蓋第 {activeTrack.fromChapterOrder}–
-            {activeTrack.toChapterOrder} 課 · 3 項主試全部通過即蓋上階段總評印章）
-          </span>
-          <span className={trackAllDone ? 'text-matcha-600 dark:text-matcha-500' : 'text-amber-600 dark:text-amber-400'}>
-            {trackAllDone ? '✅ 本軌道 3 項主試全數通過！' : '進行中'}
-          </span>
-        </div>
-
-        {/* 4 Test Cards: Vocab + Tense/Grammar + Boss + Optional AI */}
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* Part 1: Cumulative Vocab Test */}
-          <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${tPassed.vocab ? 'border-matcha-500/50' : ''}`}>
-            <GradeStamp
-              grade={tGrades?.vocab ?? (getSavedChapterTest(activeTrack.id, 'vocab')?.idx ? 'WIP' : 'PENDING')}
-              variant="overlay"
-              size="lg"
-            />
-            <div className="relative z-10 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-black">
-                <span className="text-emerald-600 dark:text-emerald-400">主試 1</span>
-                {tPassed.vocab && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
-              </div>
-              <h3 className="text-lg font-display font-bold">
-                📖 綜合詞彙專項試（{activeTrack.questionCount} 題）
-              </h3>
-              <p className="text-xs opacity-80">
-                跨第 {activeTrack.fromChapterOrder}–{activeTrack.toChapterOrder} 課均衡隨機抽考 {activeTrack.questionCount} 條詞彙題（打字、讀音、意思、聽力隨機混合）！
-              </p>
-            </div>
-            <button
-              onClick={() => requestStartMilestoneTest(selectedMilestone, activeTrack, 'vocab', 'vocab')}
-              className="relative z-10 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"
-            >
-              <Swords size={15} />{' '}
-              {getSavedChapterTest(activeTrack.id, 'vocab')?.idx
-                ? `繼續 / 重開詞彙試 (${getSavedChapterTest(activeTrack.id, 'vocab')!.idx}/${getSavedChapterTest(activeTrack.id, 'vocab')!.questions.length})`
-                : tPassed.vocab
-                ? '重考綜合詞彙試（挑戰更高印章）'
-                : `開始綜合詞彙試（${activeTrack.questionCount}題）`}
-            </button>
-          </div>
-
-          {/* Part 2: Cumulative Tense & Grammar Test */}
-          <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${tPassed.tense ? 'border-matcha-500/50' : ''}`}>
-            <GradeStamp
-              grade={tGrades?.tense ?? (getSavedChapterTest(activeTrack.id, 'tense')?.idx ? 'WIP' : 'PENDING')}
-              variant="overlay"
-              size="lg"
-            />
-            <div className="relative z-10 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-black">
-                <span className="text-indigojp-600 dark:text-indigo-400">主試 2</span>
-                {tPassed.tense && <span className="text-matcha-600 dark:text-matcha-500">✓ 已通過</span>}
-              </div>
-              <h3 className="text-lg font-display font-bold">
-                ⚡ 綜合時態與文法試（{activeTrack.questionCount} 題）
-              </h3>
-              <p className="text-xs opacity-80">
-                涵蓋第 {activeTrack.fromChapterOrder}–{activeTrack.toChapterOrder} 課所有助詞、文法句型（程式化新句）同動詞／形容詞活用，全部隨機打亂！
-              </p>
-            </div>
-            <button
-              onClick={() => requestStartMilestoneTest(selectedMilestone, activeTrack, 'tense', 'tense')}
-              className="relative z-10 w-full py-2.5 rounded-xl bg-indigojp-500 hover:bg-indigojp-600 text-white font-bold text-sm flex items-center justify-center gap-1.5"
-            >
-              <Swords size={15} />{' '}
-              {getSavedChapterTest(activeTrack.id, 'tense')?.idx
-                ? `繼續 / 重開時態試 (${getSavedChapterTest(activeTrack.id, 'tense')!.idx}/${getSavedChapterTest(activeTrack.id, 'tense')!.questions.length})`
-                : tPassed.tense
-                ? '重考綜合時態試（挑戰更高印章）'
-                : `開始綜合時態試（${activeTrack.questionCount}題）`}
-            </button>
-          </div>
-
-          {/* Part 3: Cumulative Boss Battle */}
-          <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between border-2 ${tPassed.boss ? 'border-matcha-500/50' : 'border-vermilion-500/40'}`}>
-            <GradeStamp
-              grade={tGrades?.boss ?? (getSavedChapterTest(activeTrack.id, 'boss')?.idx ? 'WIP' : 'PENDING')}
-              variant="overlay"
-              size="lg"
-            />
-            <div className="relative z-10 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-black">
-                <span className="text-vermilion-500">主試 3</span>
-                {tPassed.boss && <span className="text-matcha-600 dark:text-matcha-500">✓ 已擊敗</span>}
-              </div>
-              <h3 className="text-lg font-display font-bold">
-                {selectedMilestone.bossEmoji} 階段綜合 Boss 戰：{selectedMilestone.bossName}（{activeTrack.questionCount} 題）
-              </h3>
-              <p className="text-xs opacity-80">
-                {activeTrack.questionCount} 回合隨機大混合（詞彙＋文法＋活用），檢驗跨章節實戰反應力！
-              </p>
-            </div>
-            <button
-              onClick={() => requestStartMilestoneTest(selectedMilestone, activeTrack, 'boss', 'mixed')}
-              className="relative z-10 w-full py-3 rounded-xl bg-vermilion-500 hover:bg-vermilion-600 text-white font-bold text-sm shadow-arcade flex items-center justify-center gap-1.5"
-            >
-              <Crown size={16} />{' '}
-              {getSavedChapterTest(activeTrack.id, 'boss')?.idx
-                ? `繼續 / 重開 Boss 戰 (${getSavedChapterTest(activeTrack.id, 'boss')!.idx}/${getSavedChapterTest(activeTrack.id, 'boss')!.questions.length})`
-                : tPassed.boss
-                ? '再戰階段 Boss（挑戰更高印章）'
-                : `挑戰階段 Boss（${activeTrack.questionCount}題）`}
-            </button>
-          </div>
-
-          {/* Part 4: Optional AI Challenge */}
-          <div className={`relative overflow-hidden stationery-card p-6 space-y-3 flex flex-col justify-between ${tPassed.ai ? 'border-purple-500/50' : ''}`}>
-            <GradeStamp
-              grade={tGrades?.ai ?? (getSavedChapterTest(activeTrack.id, 'ai')?.idx ? 'WIP' : 'PENDING')}
-              variant="overlay"
-              styleVariant="ai"
-              size="lg"
-            />
-            <div className="relative z-10 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs font-black">
-                <span className="text-purple-600 dark:text-purple-400">可選進階挑戰（獨立印章）</span>
-                {tPassed.ai && <span className="text-purple-600 dark:text-purple-300">✓ 已完成</span>}
+        {/* STANDALONE BONUS STAGE: AI Challenge (Always Playable, Independent AI Stamp) */}
+        <div
+          className={`relative overflow-hidden stationery-card p-6 border-2 ${
+            aiPassed ? 'border-purple-500/60' : 'border-purple-500/35'
+          } bg-gradient-to-r from-purple-500/5 via-white to-fuchsia-500/5 dark:from-purple-950/35 dark:via-ink-800 dark:to-fuchsia-950/25`}
+        >
+          <GradeStamp
+            grade={
+              aiGrade ??
+              (getSavedChapterTest(selectedMilestone.aiStorageId, 'ai')?.idx ? 'WIP' : 'PENDING')
+            }
+            variant="overlay"
+            styleVariant="ai"
+            size="lg"
+          />
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-black">
+                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                  ✨ 額外特別關（隨時可挑戰 · 獨立 AI 印章）
+                </span>
+                {aiPassed && (
+                  <span className="text-purple-600 dark:text-purple-300">✓ 已完成</span>
+                )}
               </div>
               <h3 className="text-lg font-display font-bold flex items-center gap-1.5">
                 <Wand2 size={18} className="text-purple-500" /> AI 階段情景挑戰（10 題）
               </h3>
               <p className="text-xs opacity-80">
-                由 AI 老師根據第 {activeTrack.fromChapterOrder}–{activeTrack.toChapterOrder} 課範圍即時出 10 條跨課綜合情景題！獨立蓋印，唔影響階段總評。
+                由 AI 老師根據第 {selectedMilestone.aiFromChapterOrder}–{selectedMilestone.aiToChapterOrder} 課範圍即時出 10 條跨課情景題！獨立蓋印，唔影響主線逐關解鎖同階段總評。
               </p>
               {aiError && <div className="text-[11px] text-rose-500 font-semibold">{aiError}</div>}
             </div>
             <button
-              onClick={() => launchMilestoneAiChallenge(selectedMilestone, activeTrack)}
+              onClick={() => launchMilestoneAiChallenge(selectedMilestone, aiTrack)}
               disabled={aiLoading}
-              className="relative z-10 w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm disabled:opacity-50"
+              className="shrink-0 md:w-56 py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm disabled:opacity-50"
             >
               {aiLoading
-                ? 'AI 出題緊（生成 10 條新題）...'
-                : tPassed.ai
-                ? '✨ 再玩 AI 階段挑戰（挑戰更高印章）'
-                : '✨ 用 AI 即時生成 10 題階段戰局'}
+                ? 'AI 出題緊（10 題）...'
+                : aiPassed
+                ? '✨ 再玩 AI 階段挑戰'
+                : '✨ 開始 AI 10 題特別關'}
             </button>
           </div>
         </div>

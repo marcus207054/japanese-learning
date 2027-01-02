@@ -24,6 +24,7 @@ import {
 
 const STORAGE_KEY = 'kotoba_dojo_progress_v2';
 const LAST_SYNCED_UID_KEY = 'kotoba_dojo_last_synced_uid_v1';
+const LOCAL_OWNER_KEY = 'kotoba_dojo_local_owner_v1'; // 'guest' or Google uid
 
 function createInitialProgress(): UserProgress {
   const today = getTodayDateKey();
@@ -204,6 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [syncError, setSyncError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
+  const hydratingCloudRef = useRef<boolean>(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -215,8 +217,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [progress.preferences.darkMode]);
 
   useEffect(() => {
+    // Do not overwrite localStorage or Firestore while switching/hydrating a cloud account!
+    if (hydratingCloudRef.current) return;
+
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      localStorage.setItem(LOCAL_OWNER_KEY, user ? user.uid : 'guest');
     } catch {
       // ignore
     }
@@ -225,6 +231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('syncing');
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = window.setTimeout(async () => {
+        if (hydratingCloudRef.current) return;
         try {
           await saveCloudProgress(user.uid, progress, {
             email: user.email ?? undefined,
@@ -247,12 +254,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const unsub = subscribeToAuth(async (firebaseUser) => {
-      setUser(firebaseUser);
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+
       if (firebaseUser) {
+        hydratingCloudRef.current = true;
+        setUser(firebaseUser);
         setSyncStatus('syncing');
         try {
           const cloud = await loadCloudProgress(firebaseUser.uid);
-          const lastSyncedUid = localStorage.getItem(LAST_SYNCED_UID_KEY);
+          const localOwner = localStorage.getItem(LOCAL_OWNER_KEY);
 
           const profileMeta = {
             email: firebaseUser.email ?? undefined,
@@ -262,30 +275,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
 
           if (cloud) {
-            // If this browser was already synced to this user, ALWAYS trust Cloud Firestore
-            // so Admin edits in Firebase Console immediately take effect on refresh!
-            if (lastSyncedUid === firebaseUser.uid || cloud.updatedAt >= progress.updatedAt) {
-              const normalized = normalizeProgressForToday({
-                ...createInitialProgress(),
-                ...cloud,
-                accountProfile: { ...cloud.accountProfile, ...profileMeta },
-              });
-              setProgress(normalized);
-              // Backfill accountProfile if missing in older cloud docs
-              if (!cloud.accountProfile?.email && profileMeta.email) {
-                await saveCloudProgress(firebaseUser.uid, normalized, profileMeta);
-              }
-            } else {
-              await saveCloudProgress(firebaseUser.uid, progress, profileMeta);
+            // ALWAYS trust this account's own Cloud Firestore record — never overwrite it with
+            // another account's leftover localStorage data!
+            const normalized = normalizeProgressForToday({
+              ...createInitialProgress(),
+              ...cloud,
+              accountProfile: { ...cloud.accountProfile, ...profileMeta },
+            });
+            setProgress(normalized);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+            localStorage.setItem(LOCAL_OWNER_KEY, firebaseUser.uid);
+            // Backfill accountProfile if missing in older cloud docs
+            if (!cloud.accountProfile?.email && profileMeta.email) {
+              await saveCloudProgress(firebaseUser.uid, normalized, profileMeta);
             }
-          } else if (lastSyncedUid === firebaseUser.uid) {
-            // Document was explicitly deleted by Admin in Firebase Console -> reset local state!
-            const fresh = createInitialProgress();
-            setProgress(fresh);
-            await saveCloudProgress(firebaseUser.uid, fresh, profileMeta);
           } else {
-            // First-time sign-in migrating Guest local progress up to Cloud Firestore
-            await saveCloudProgress(firebaseUser.uid, progress, profileMeta);
+            // Cloud document doesn't exist yet for this UID (brand new account OR admin deleted it).
+            // ONLY migrate local progress if it genuinely belongs to an unauthenticated Guest with activity!
+            const localGuestProgress = localOwner === 'guest' ? loadLocalProgress() : null;
+            const hasGuestActivity = Boolean(
+              localGuestProgress &&
+                (localGuestProgress.xp > 0 ||
+                  localGuestProgress.completedBossUnitIds.length > 0 ||
+                  Object.keys(localGuestProgress.chapterTestsPassed ?? {}).length > 0)
+            );
+            const initialForUser: UserProgress = hasGuestActivity && localGuestProgress
+              ? normalizeProgressForToday({ ...localGuestProgress, accountProfile: profileMeta })
+              : { ...createInitialProgress(), accountProfile: profileMeta };
+
+            setProgress(initialForUser);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(initialForUser));
+            localStorage.setItem(LOCAL_OWNER_KEY, firebaseUser.uid);
+            await saveCloudProgress(firebaseUser.uid, initialForUser, profileMeta);
           }
 
           localStorage.setItem(LAST_SYNCED_UID_KEY, firebaseUser.uid);
@@ -295,8 +316,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           console.error('Firestore initial sync error:', err);
           setSyncError(err instanceof Error ? err.message : 'Firestore 連線失敗');
           setSyncStatus('error');
+        } finally {
+          hydratingCloudRef.current = false;
         }
       } else {
+        setUser(null);
+        const prevOwner = localStorage.getItem(LOCAL_OWNER_KEY);
+        // If signing out from a Google account, wipe cached progress so the next account NEVER inherits it!
+        if (prevOwner && prevOwner !== 'guest') {
+          const fresh = createInitialProgress();
+          setProgress(fresh);
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.setItem(LOCAL_OWNER_KEY, 'guest');
+        }
         localStorage.removeItem(LAST_SYNCED_UID_KEY);
         setSyncStatus('local');
       }
@@ -323,8 +355,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = async () => {
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    const keptPrefs = progress.preferences;
     await signOutGoogle();
     setUser(null);
+    const fresh: UserProgress = {
+      ...createInitialProgress(),
+      preferences: keptPrefs,
+    };
+    setProgress(fresh);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LAST_SYNCED_UID_KEY);
+    localStorage.setItem(LOCAL_OWNER_KEY, 'guest');
     setSyncStatus('local');
   };
 

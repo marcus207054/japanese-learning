@@ -240,9 +240,15 @@ service cloud.firestore {
           : { vocab: 'A+', tense: 'A+', boss: 'A+' };
       }
       for (const ms of MILESTONE_EXAMS) {
-        for (const tr of ms.tracks) {
-          passed[tr.id] = { vocab: true, tense: true, boss: true };
-          grades[tr.id] = { vocab: 'A+', tense: 'A+', boss: 'A+' };
+        for (const st of ms.stages) {
+          passed[st.storageId] = {
+            ...(passed[st.storageId] ?? {}),
+            [st.testKind]: true,
+          };
+          grades[st.storageId] = {
+            ...(grades[st.storageId] ?? {}),
+            [st.testKind]: 'A+',
+          };
         }
       }
       return {
