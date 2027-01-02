@@ -10,6 +10,7 @@ import { GrammarBank } from './components/GrammarBank';
 import { ConjugationDojo } from './components/ConjugationDojo';
 import { MistakeBank } from './components/MistakeBank';
 import { JLPTCenter } from './components/JLPTCenter';
+import { AdminConsole } from './components/AdminConsole';
 
 const VALID_VIEWS: AppView[] = [
   'dashboard',
@@ -20,6 +21,7 @@ const VALID_VIEWS: AppView[] = [
   'conjugation',
   'mistakes',
   'jlpt',
+  'admin',
 ];
 
 const AppContent: React.FC = () => {
@@ -68,6 +70,7 @@ const AppContent: React.FC = () => {
           {activeView === 'conjugation' && <ConjugationDojo />}
           {activeView === 'mistakes' && <MistakeBank />}
           {activeView === 'jlpt' && <JLPTCenter />}
+          {activeView === 'admin' && <AdminConsole />}
         </div>
       </main>
       <footer className="border-t border-washi-200 dark:border-ink-700 py-4 px-4 text-center text-xs opacity-65">

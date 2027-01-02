@@ -226,7 +226,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = window.setTimeout(async () => {
         try {
-          await saveCloudProgress(user.uid, progress);
+          await saveCloudProgress(user.uid, progress, {
+            email: user.email ?? undefined,
+            displayName: user.displayName ?? undefined,
+            photoURL: user.photoURL ?? undefined,
+            lastLoginAt: Date.now(),
+          });
           setSyncError(null);
           setSyncStatus('synced');
         } catch (err) {
@@ -249,22 +254,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const cloud = await loadCloudProgress(firebaseUser.uid);
           const lastSyncedUid = localStorage.getItem(LAST_SYNCED_UID_KEY);
 
+          const profileMeta = {
+            email: firebaseUser.email ?? undefined,
+            displayName: firebaseUser.displayName ?? undefined,
+            photoURL: firebaseUser.photoURL ?? undefined,
+            lastLoginAt: Date.now(),
+          };
+
           if (cloud) {
             // If this browser was already synced to this user, ALWAYS trust Cloud Firestore
             // so Admin edits in Firebase Console immediately take effect on refresh!
             if (lastSyncedUid === firebaseUser.uid || cloud.updatedAt >= progress.updatedAt) {
-              setProgress(normalizeProgressForToday({ ...createInitialProgress(), ...cloud }));
+              const normalized = normalizeProgressForToday({
+                ...createInitialProgress(),
+                ...cloud,
+                accountProfile: { ...cloud.accountProfile, ...profileMeta },
+              });
+              setProgress(normalized);
+              // Backfill accountProfile if missing in older cloud docs
+              if (!cloud.accountProfile?.email && profileMeta.email) {
+                await saveCloudProgress(firebaseUser.uid, normalized, profileMeta);
+              }
             } else {
-              await saveCloudProgress(firebaseUser.uid, progress);
+              await saveCloudProgress(firebaseUser.uid, progress, profileMeta);
             }
           } else if (lastSyncedUid === firebaseUser.uid) {
             // Document was explicitly deleted by Admin in Firebase Console -> reset local state!
             const fresh = createInitialProgress();
             setProgress(fresh);
-            await saveCloudProgress(firebaseUser.uid, fresh);
+            await saveCloudProgress(firebaseUser.uid, fresh, profileMeta);
           } else {
             // First-time sign-in migrating Guest local progress up to Cloud Firestore
-            await saveCloudProgress(firebaseUser.uid, progress);
+            await saveCloudProgress(firebaseUser.uid, progress, profileMeta);
           }
 
           localStorage.setItem(LAST_SYNCED_UID_KEY, firebaseUser.uid);

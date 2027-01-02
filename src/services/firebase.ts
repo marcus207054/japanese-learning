@@ -10,12 +10,15 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   Firestore,
 } from 'firebase/firestore';
-import { UserProgress } from '../types';
+import { UserAccountProfile, UserProgress } from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -75,11 +78,65 @@ export async function loadCloudProgress(uid: string): Promise<UserProgress | nul
   return snap.data() as UserProgress;
 }
 
-export async function saveCloudProgress(uid: string, progress: UserProgress): Promise<void> {
+export async function saveCloudProgress(
+  uid: string,
+  progress: UserProgress,
+  profile?: UserAccountProfile
+): Promise<void> {
   if (!db) return;
   const ref = doc(db, 'users', uid);
+  const merged: UserProgress = profile
+    ? {
+        ...progress,
+        accountProfile: {
+          ...progress.accountProfile,
+          ...profile,
+        },
+      }
+    : progress;
   // Firestore rejects any nested `undefined` field (e.g., MistakeItem.formKey / lastUserAnswer).
   // Strip all undefined keys recursively before writing!
-  const sanitized = JSON.parse(JSON.stringify(progress)) as UserProgress;
+  const sanitized = JSON.parse(JSON.stringify(merged)) as UserProgress;
   await setDoc(ref, sanitized);
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  progress: UserProgress;
+}
+
+export async function listAllCloudUsers(): Promise<AdminUserRecord[]> {
+  if (!db) {
+    throw new Error('Firebase 尚未設定，無法讀取雲端用戶資料。');
+  }
+  const snap = await getDocs(collection(db, 'users'));
+  const rows: AdminUserRecord[] = [];
+  snap.forEach((docSnap) => {
+    rows.push({
+      uid: docSnap.id,
+      progress: docSnap.data() as UserProgress,
+    });
+  });
+  return rows.sort((a, b) => (b.progress.updatedAt || 0) - (a.progress.updatedAt || 0));
+}
+
+export async function adminSaveCloudUser(uid: string, progress: UserProgress): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase 尚未設定。');
+  }
+  const ref = doc(db, 'users', uid);
+  const sanitized = JSON.parse(
+    JSON.stringify({
+      ...progress,
+      updatedAt: Date.now(),
+    })
+  ) as UserProgress;
+  await setDoc(ref, sanitized);
+}
+
+export async function adminDeleteCloudUser(uid: string): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase 尚未設定。');
+  }
+  await deleteDoc(doc(db, 'users', uid));
 }

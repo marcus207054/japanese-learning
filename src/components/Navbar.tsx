@@ -18,6 +18,7 @@ import {
   Moon,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Sun,
   Swords,
@@ -274,6 +275,20 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
               <GraduationCap size={16} />
               JLPT模擬試
             </button>
+
+            {isAdminAccount && (
+              <button
+                onClick={() => go('admin')}
+                className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all border ${
+                  activeView === 'admin'
+                    ? 'bg-indigojp-600 text-white border-transparent shadow-sm'
+                    : 'border-indigojp-500/40 bg-indigojp-500/10 text-indigojp-700 dark:text-indigo-300 hover:bg-indigojp-500/20'
+                }`}
+              >
+                <ShieldCheck size={16} />
+                後台管理
+              </button>
+            )}
           </nav>
 
           {/* Right Controls */}
@@ -446,6 +461,20 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 ))}
               </div>
             </div>
+
+            {isAdminAccount && (
+              <button
+                onClick={() => go('admin')}
+                className={`w-full p-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border ${
+                  activeView === 'admin'
+                    ? 'bg-indigojp-600 text-white border-transparent'
+                    : 'border-indigojp-500/40 bg-indigojp-500/10 text-indigojp-700 dark:text-indigo-300'
+                }`}
+              >
+                <ShieldCheck size={15} />
+                🛡️ 全站學員後台管理中心
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -525,8 +554,18 @@ export const Navbar: React.FC<NavbarProps> = ({ activeView, onNavigate }) => {
                 {isAdminAccount && (
                   <div className="pt-3 border-t border-washi-200 dark:border-ink-700 space-y-2">
                     <div className="text-[11px] font-black text-amber-700 dark:text-amber-300">
-                      🛠️ 開發者測試模式（僅管理員 Email 可見）
+                      🛠️ 開發者管理員模式（僅管理員 Email 可見）
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAuthModal(false);
+                        go('admin');
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl bg-indigojp-600 hover:bg-indigojp-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <ShieldCheck size={14} /> 開啟全站學員後台管理頁（檢視與修改所有帳號）
+                    </button>
                     <div className="flex gap-2">
                       <button
                         type="button"

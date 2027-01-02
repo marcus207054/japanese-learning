@@ -224,7 +224,15 @@ export interface JLPTAttemptResult {
   answers: Record<string, number>;
 }
 
+export interface UserAccountProfile {
+  email?: string;
+  displayName?: string;
+  photoURL?: string;
+  lastLoginAt?: number;
+}
+
 export interface UserProgress {
+  accountProfile?: UserAccountProfile;
   xp: number;
   streak: number;
   streakFreezes: number;
@@ -258,4 +266,5 @@ export type AppView =
   | 'grammar'
   | 'conjugation'
   | 'mistakes'
-  | 'jlpt';
+  | 'jlpt'
+  | 'admin';
